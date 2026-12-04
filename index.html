@@ -1454,11 +1454,12 @@
       currentUserPermissions.email === currentUserEmail.toLowerCase().trim();
 
     if (hasMatchingCachedPerms && !isFreshLogin) {
-      // Returning verified user: unlock UI immediately in 0ms
+      // Returning verified user: unlock UI immediately in 0ms & sync dashboard in parallel
       applyRolePermissions(currentUserPermissions);
       const localData = localStorage.getItem('ledgerInitData');
       if (localData) populateInitialUI(JSON.parse(localData));
       hideLoading();
+      loadDashboardData(); // Fires in parallel with getInitialData
     } else {
       // Fresh login or unverified user: keep solid loading screen up until API responds
       showLoading(true);
@@ -3103,18 +3104,47 @@
     loadLedger();
   }
 
+  window.localLedgerCache = window.localLedgerCache || {};
+
+  function getLocalLedgerKey(name, fy, monthsArr) {
+    return `${(name || '').toLowerCase().trim()}_${fy || ''}_${(monthsArr || []).join(',')}`;
+  }
+
   async function loadLedger() {
     const name = document.getElementById('searchCustomerInput').value.trim();
     if (!name) return;
     const fy = document.getElementById('fySelect').value;
-    
-    showLoading();
+    const cacheKey = getLocalLedgerKey(name, fy, selectedMonths);
+
+    document.getElementById('saveSettledBtnContainer').style.display = 'none';
+
+    // 1. Instant 0ms render if already in RAM cache (no loading spinner)
+    const cached = window.localLedgerCache[cacheKey];
+    if (cached) {
+      renderLedger({ ...cached, dataSource: "⚡ INSTANT CACHE (SYNCING...)" });
+    } else {
+      showLoading();
+    }
+
+    // 2. Background network sync to ensure fresh data
     try {
-      document.getElementById('saveSettledBtnContainer').style.display = 'none';
-      const data = await apiGet('getFilteredLedger', { customerName: name, selectedFY: fy, selectedMonths: selectedMonths.join(',') });
-      renderLedger(data);
+      const data = await apiGet('getFilteredLedger', {
+        customerName: name,
+        selectedFY: fy,
+        selectedMonths: selectedMonths.join(',')
+      });
+
+      if (data && !data.error) {
+        window.localLedgerCache[cacheKey] = data;
+        // Only re-render if the user is still viewing this exact customer & filter
+        const activeName = document.getElementById('searchCustomerInput').value.trim().toLowerCase();
+        const activeFy = document.getElementById('fySelect').value;
+        if (activeName === name.toLowerCase() && activeFy === fy) {
+          renderLedger(data);
+        }
+      }
     } finally {
-      hideLoading();
+      if (!cached) hideLoading();
     }
   }
 
@@ -3375,6 +3405,13 @@
     });
 
     container.innerHTML = allRowsHtml;
+
+    // Keep local SWR cache in sync with any 0ms UI updates
+    if (data && data.customerName && data.dataSource && !data.dataSource.includes('SYNCING')) {
+      const fyEl = document.getElementById('fySelect');
+      const swrKey = getLocalLedgerKey(data.customerName, fyEl ? fyEl.value : '', selectedMonths);
+      window.localLedgerCache[swrKey] = data;
+    }
 
   }
 
