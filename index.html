@@ -328,6 +328,10 @@
     <div id="themeToggleBtn" onclick="toggleTheme()" style="font-size: 24px; cursor: pointer; user-select: none; transition: transform 0.2s;">🌙</div>
   </div>
 
+  <div id="offlineBanner" class="no-print" style="display: none; background: #fff3cd; color: #856404; border-bottom: 1px solid #ffeeba; padding: 6px 12px; font-size: 12px; font-weight: bold; text-align: center;">
+    📡 Offline Mode — Showing Saved Local Data
+  </div>
+
   <div id="loadingOverlay"><div class="spinner"></div></div>
   <div id="toast">Message goes here</div>
 
@@ -1436,6 +1440,8 @@
     document.getElementById('profileIcon').src = currentUserPic;
     document.getElementById('profileName').innerText = currentUserName;
     document.getElementById('profileEmail').innerText = currentUserEmail;
+    
+    updateOnlineStatus();
 
     const fpConfig = { disableMobile: true, dateFormat: "Y-m-d" };
     if (!entryDatePicker) entryDatePicker = flatpickr("#entryDate", { ...fpConfig, defaultDate: "today" });
@@ -1468,6 +1474,12 @@
     const initParams = isFreshLogin ? { refreshAuth: 'true' } : {};
     isFreshLogin = false;
 
+    if (!navigator.onLine) {
+      hideLoading();
+      loadDashboardData(false);
+      return;
+    }
+
     apiGet('getInitialData', initParams).then(freshData => {
       if (freshData && freshData.status === 'unauthorized') {
         showUnauthorizedModal(currentUserEmail);
@@ -1480,6 +1492,7 @@
       // UX UPDATE: Silently load the dashboard balances into memory in the background
       // so the Bulk Entry modal has instant access to pending amounts!
       loadDashboardData();
+      syncAllLedgersSnapshot();
       
     }).catch(err => {
       console.error("Data fetch failed", err);
@@ -3118,15 +3131,27 @@
 
     document.getElementById('saveSettledBtnContainer').style.display = 'none';
 
-    // 1. Instant 0ms render if already in RAM cache (no loading spinner)
-    const cached = window.localLedgerCache[cacheKey];
+    // 1. Check RAM first (0ms), then IndexedDB (~3ms)
+    let cached = window.localLedgerCache[cacheKey];
+    if (!cached) {
+      cached = await LedgerDB.getLedger(cacheKey);
+      if (cached) window.localLedgerCache[cacheKey] = cached;
+    }
+
     if (cached) {
-      renderLedger({ ...cached, dataSource: "⚡ INSTANT CACHE (SYNCING...)" });
+      const badge = navigator.onLine ? "⚡ INSTANT LOCAL DB (SYNCING...)" : "📡 OFFLINE SAVED DATA";
+      renderLedger({ ...cached, dataSource: badge });
+    } else if (!navigator.onLine) {
+      showToast("Offline: No saved data found for this customer/filter.", "error");
+      return;
     } else {
       showLoading();
     }
 
-    // 2. Background network sync to ensure fresh data
+    // 2. If offline, stop here — zero network errors!
+    if (!navigator.onLine) return;
+
+    // 3. Background network sync when online
     try {
       const data = await apiGet('getFilteredLedger', {
         customerName: name,
@@ -3136,13 +3161,15 @@
 
       if (data && !data.error) {
         window.localLedgerCache[cacheKey] = data;
-        // Only re-render if the user is still viewing this exact customer & filter
+        LedgerDB.saveLedger(cacheKey, data);
         const activeName = document.getElementById('searchCustomerInput').value.trim().toLowerCase();
         const activeFy = document.getElementById('fySelect').value;
         if (activeName === name.toLowerCase() && activeFy === fy) {
           renderLedger(data);
         }
       }
+    } catch (e) {
+      if (!cached) showToast("Network error loading ledger.", "error");
     } finally {
       if (!cached) hideLoading();
     }
@@ -3406,11 +3433,12 @@
 
     container.innerHTML = allRowsHtml;
 
-    // Keep local SWR cache in sync with any 0ms UI updates
+    // Keep local SWR & IndexedDB cache in sync with any 0ms UI updates
     if (data && data.customerName && data.dataSource && !data.dataSource.includes('SYNCING')) {
       const fyEl = document.getElementById('fySelect');
       const swrKey = getLocalLedgerKey(data.customerName, fyEl ? fyEl.value : '', selectedMonths);
       window.localLedgerCache[swrKey] = data;
+      if (typeof LedgerDB !== 'undefined') LedgerDB.saveLedger(swrKey, data);
     }
 
   }
@@ -6281,6 +6309,108 @@
     const cb = similarModalState.onConfirmNew;
     closeSimilarCustomerModal();
     if (typeof cb === 'function') cb(true);
+  }
+
+  // =====================================================================
+  // --- LOCAL-FIRST OFFLINE ENGINE (INDEXEDDB + SNAPSHOT SYNC) ---
+  // =====================================================================
+  const LedgerDB = {
+    dbPromise: null,
+    open() {
+      if (this.dbPromise) return this.dbPromise;
+      this.dbPromise = new Promise((resolve, reject) => {
+        const req = indexedDB.open('CreditLedgerDB', 1);
+        req.onupgradeneeded = (e) => {
+          const db = e.target.result;
+          if (!db.objectStoreNames.contains('ledgers')) {
+            db.createObjectStore('ledgers');
+          }
+        };
+        req.onsuccess = (e) => resolve(e.target.result);
+        req.onerror = (e) => reject(e.target.error);
+      });
+      return this.dbPromise;
+    },
+    async getLedger(key) {
+      try {
+        const db = await this.open();
+        return await new Promise((resolve) => {
+          const tx = db.transaction('ledgers', 'readonly');
+          const req = tx.objectStore('ledgers').get(key);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        });
+      } catch (e) { return null; }
+    },
+    async saveLedger(key, data) {
+      try {
+        const db = await this.open();
+        return await new Promise((resolve) => {
+          const tx = db.transaction('ledgers', 'readwrite');
+          tx.objectStore('ledgers').put(data, key);
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch (e) { return false; }
+    },
+    async saveAllSnapshot(fy, ledgersMap) {
+      try {
+        const db = await this.open();
+        return await new Promise((resolve) => {
+          const tx = db.transaction('ledgers', 'readwrite');
+          const store = tx.objectStore('ledgers');
+          for (const lowerName in ledgersMap) {
+            const key = `${lowerName}_${fy}_`;
+            const entry = { ...ledgersMap[lowerName], dataSource: "⚡ LOCAL OFFLINE DB" };
+            store.put(entry, key);
+            window.localLedgerCache[key] = entry; // Also warm RAM cache
+          }
+          tx.oncomplete = () => resolve(true);
+          tx.onerror = () => resolve(false);
+        });
+      } catch (e) { return false; }
+    }
+  };
+
+  function updateOnlineStatus() {
+    const banner = document.getElementById('offlineBanner');
+    if (banner) {
+      banner.style.display = navigator.onLine ? 'none' : 'block';
+    }
+  }
+
+  window.addEventListener('online', () => {
+    updateOnlineStatus();
+    showToast("Back online — syncing latest data...", "success");
+    loadDashboardData(true);
+    syncAllLedgersSnapshot(true);
+  });
+
+  window.addEventListener('offline', () => {
+    updateOnlineStatus();
+    showToast("Offline mode active — saved ledgers remain available.", "error");
+  });
+
+  let isSnapshotSyncing = false;
+  async function syncAllLedgersSnapshot(force = false) {
+    if (!navigator.onLine || isSnapshotSyncing || !currentUserEmail) return;
+    const lastSync = parseInt(localStorage.getItem('lastLedgerSnapshotAt') || '0', 10);
+    // Avoid re-downloading the full snapshot more than once every 3 minutes unless forced
+    if (!force && (Date.now() - lastSync < 3 * 60 * 1000)) return;
+
+    isSnapshotSyncing = true;
+    try {
+      const res = await apiGet('getAllActiveLedgers');
+      if (res && res.status === 'success' && res.ledgers) {
+        await LedgerDB.saveAllSnapshot(res.fy, res.ledgers);
+        localStorage.setItem('lastLedgerSnapshotAt', Date.now().toString());
+        console.log(`Offline snapshot synced: ${Object.keys(res.ledgers).length} customers`);
+      }
+    } catch (e) {
+      console.warn("Background snapshot sync skipped:", e);
+    } finally {
+      isSnapshotSyncing = false;
+    }
   }
   
 </script>
