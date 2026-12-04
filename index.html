@@ -4164,8 +4164,9 @@
 
         filtered.sort((a, b) => b.amount - a.amount);
         window.dashboardBreakdowns[cardType] = filtered;
-
-      } else {
+      } else if (payload.breakdowns && Array.isArray(payload.breakdowns[cardType])) {
+        window.dashboardBreakdowns[cardType] = payload.breakdowns[cardType];
+      } else if (navigator.onLine) {
         apiGet('getDashboardBreakdowns', { cardType: cardType }).then(res => {
           if (res && res.data) {
             window.dashboardBreakdowns[cardType] = res.data;
