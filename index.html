@@ -5244,7 +5244,7 @@
     'baer': 'Baer', 'ber': 'Baer', 'bair': 'Baer', 'bear': 'Baer', 'bare': 'Baer',
     'angur': 'Grapes', 'angoor': 'Grapes', 'grapes': 'Grapes',
     'sarda': 'Sarda', 'sharda': 'Sarda', 'sardha': 'Sarda',
-    'fit': 'Fit', 'feet': 'Fit', 'feat': 'Fit',
+    'fit': 'Fit', 'feet': 'Fit', 'feat': 'Fit', 'phit': 'Fit',
     'others': 'Others', 'other': 'Others', 'adarsh': 'Others', 'athar': 'Others', 'udhar': 'Others', 'adar': 'Others', 'adars': 'Others',
     'sharifa': 'Sharifa', 'sitafal': 'Sharifa',
     'anar': 'Anar', 'anaar': 'Anar', 'pomegranate': 'Anar',
@@ -5271,7 +5271,7 @@
     showToast(`Learned voice shortcut: "${spokenWord}" ➔ ${cleanFinal}`, "success");
   }
 
-  // Transliterates Devanagari (hi-IN output) to phonetic Latin so customer & fruit matchers work identically
+  // Transliterates Devanagari (hi-IN output) to phonetic Latin & normalizes spoken English/Hindi numbers
   function transliterateDevanagariToLatin(input) {
     if (!input || !/[\u0900-\u097F]/.test(input)) return input;
 
@@ -5279,15 +5279,41 @@
     const devDigits = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
     let text = input.replace(/[०-९]/g, ch => devDigits[ch] || ch);
 
-    // 2. Spoken English initials in Devanagari (e.g. "एन जी" -> "n g", "डी बी" -> "d b")
+    // 2. Direct Devanagari English & Hindi number words -> numeric digits
+    const spokenNumbersDev = {
+      'जीरो': '0', 'ज़ीरो': '0', 'शून्य': '0',
+      'वन': '1', 'एक': '1',
+      'टू': '2', 'दो': '2',
+      'थ्री': '3', 'तीन': '3',
+      'फोर': '4', 'फ़ोर': '4', 'चार': '4',
+      'फाइव': '5', 'फ़ाइव': '5', 'पांच': '5', 'पाँच': '5',
+      'सिक्स': '6', 'छह': '6', 'छे': '6', 'छः': '6',
+      'सेवन': '7', 'सात': '7',
+      'एट': '8', 'आठ': '8',
+      'नाइन': '9', 'नौ': '9',
+      'टेन': '10', 'दस': '10',
+      'इलेवन': '11', 'ट्वेल्व': '12', 'थर्टीन': '13',
+      'फोर्टीन': '14', 'फ़ोर्टीन': '14', 'फिफ्टीन': '15', 'फ़िफ्टीन': '15',
+      'सिक्सटीन': '16', 'सेवंटीन': '17', 'एटीन': '18', 'नाइनटीन': '19',
+      'ट्वेंटी': '20', 'थर्टी': '30', 'फोर्टी': '40', 'फ़ोर्टी': '40',
+      'फिफ्टी': '50', 'फ़िफ्टी': '50', 'फिफ़्टी': '50',
+      'सिक्स्टी': '60', 'सेवंटी': '70', 'एटी': '80', 'नाइंटी': '90',
+      'हंड्रेड': '100', 'सौ': '100',
+      'थाउजेंड': '1000', 'थाउज़ेंड': '1000', 'थाउजंड': '1000', 'थाउज़ंड': '1000',
+      'हजार': '1000', 'हज़ार': '1000',
+      'सवा': '1.25', 'डेढ़': '1.5', 'ढाई': '2.5'
+    };
+
+    // 3. Spoken English initials in Devanagari (standalone or joined)
     const spokenLetters = {
       'एन': 'n', 'ऐन': 'n', 'जी': 'g', 'डी': 'd', 'बी': 'b', 'एस': 's',
       'आर': 'r', 'पी': 'p', 'टी': 't', 'वी': 'v', 'एम': 'm', 'एल': 'l',
-      'सी': 'c', 'एच': 'h', 'जे': 'j', 'वाई': 'y', 'जेड': 'z'
+      'सी': 'c', 'एच': 'h', 'जे': 'j', 'वाई': 'y', 'जेड': 'z', 'ज़ेड': 'z',
+      'एनजी': 'ng', 'एनएस': 'ns', 'डीबी': 'db', 'बीडी': 'bd'
     };
 
     const vowels = {
-      'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
+      'अ': 'a', 'आ': 'a', 'इ': 'i', 'ई': 'i', 'उ': 'u', 'ऊ': 'u',
       'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au'
     };
 
@@ -5302,15 +5328,18 @@
       'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f'
     };
 
+    // Single-letter vowel matras prevent "Raanee" / "Tarabooj" artifacts
     const matras = {
-      'ा': 'a', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
+      'ा': 'a', 'ि': 'i', 'ी': 'i', 'ु': 'u', 'ू': 'u',
       'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', '्': ''
     };
 
     const nasal = { 'ं': 'n', 'ँ': 'n', 'ः': 'h' };
 
-    return text.split(/\s+/).map(word => {
-      if (!/[\u0900-\u097F]/.test(word)) return word;
+    return text.split(/\s+/).map(rawWord => {
+      if (!/[\u0900-\u097F]/.test(rawWord)) return rawWord;
+      const word = rawWord.replace(/[.,।|?!]/g, '');
+      if (spokenNumbersDev[word]) return spokenNumbersDev[word];
       if (spokenLetters[word]) return spokenLetters[word];
 
       let out = '';
@@ -5318,7 +5347,6 @@
         const ch = word[i];
         const next = word[i + 1];
 
-        // Handle Nukta two-char sequences (e.g., ज़ = ज + ़)
         if (next === '़' && consonants[ch + '़']) {
           const base = consonants[ch + '़'];
           const afterNukta = word[i + 2];
@@ -5340,7 +5368,6 @@
             out += base + matras[next];
             i++;
           } else {
-            // Inherent 'a' except at end of word (schwa deletion)
             out += base + (i < word.length - 1 ? 'a' : '');
           }
         } else if (nasal[ch]) {
@@ -5353,8 +5380,34 @@
     }).join(' ');
   }
 
+  function collapseFruitVowels(str) {
+    return (str || '').toLowerCase()
+      .replace(/aa+/g, 'a')
+      .replace(/ee+/g, 'i')
+      .replace(/oo+/g, 'u')
+      .replace(/[^a-z0-9\s]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function fruitPhoneticSkeleton(str) {
+    return (str || '').toLowerCase()
+      .replace(/ph/g, 'f')
+      .replace(/sh/g, 's')
+      .replace(/chh?/g, 'c')
+      .replace(/z/g, 'j')
+      .replace(/t/g, 'd')
+      .replace(/q/g, 'k')
+      .replace(/w/g, 'v')
+      .replace(/h/g, '')
+      .replace(/[^a-z]/g, '')
+      .replace(/[aeiou]/g, '')
+      .replace(/(.)\1+/g, '$1');
+  }
+
   function resolveSpokenFruit(rawWordsArray) {
     const fruitsList = window.allFruits || [];
+    const aliasMap = window.fruitAliasMap || {};
     let joinedRaw = rawWordsArray.join(' ').replace(/\./g, '').trim().toLowerCase();
     let collapsedLetters = rawWordsArray.map(w => w.replace(/\./g, '')).join('').toLowerCase();
 
@@ -5363,30 +5416,44 @@
     if (exactAcronym) return exactAcronym;
 
     // 2. Exact Dictionary Match ("nariyal pani" -> "Daab")
-    if (window.fruitAliasMap[joinedRaw]) return window.fruitAliasMap[joinedRaw];
-    if (window.fruitAliasMap[collapsedLetters]) return window.fruitAliasMap[collapsedLetters];
-
+    if (aliasMap[joinedRaw]) return aliasMap[joinedRaw];
+    if (aliasMap[collapsedLetters]) return aliasMap[collapsedLetters];
     for (let w of rawWordsArray) {
-      if (window.fruitAliasMap[w]) return window.fruitAliasMap[w];
+      if (aliasMap[w]) return aliasMap[w];
     }
 
-    // 3. Substring Match against window.allFruits
-    let exactMatch = fruitsList.find(f => f.toLowerCase() === joinedRaw);
-    if (exactMatch) return exactMatch;
+    // 3. Vowel-Collapsed Match (catches "raanee"/"ranee" -> "Rani", "anaar" -> "Anar")
+    const normSpoken = collapseFruitVowels(joinedRaw);
+    for (let key in aliasMap) {
+      if (collapseFruitVowels(key) === normSpoken) return aliasMap[key];
+    }
+    let exactFruit = fruitsList.find(f => collapseFruitVowels(f) === normSpoken);
+    if (exactFruit) return exactFruit;
 
-    let partialMatch = fruitsList.find(f => 
+    // 4. Phonetic Skeleton Match (catches "sharada" -> "Sarda", "tarabuj"/"tarabooj" -> "TBZ", "amarud" -> "AMD")
+    const spokenSkel = fruitPhoneticSkeleton(joinedRaw);
+    if (spokenSkel.length >= 3) {
+      for (let key in aliasMap) {
+        if (fruitPhoneticSkeleton(key) === spokenSkel) return aliasMap[key];
+      }
+      let skelFruit = fruitsList.find(f => fruitPhoneticSkeleton(f) === spokenSkel);
+      if (skelFruit) return skelFruit;
+    }
+
+    // 5. Substring Match against window.allFruits
+    let partialMatch = fruitsList.find(f =>
       f.toLowerCase().includes(joinedRaw) || joinedRaw.includes(f.toLowerCase())
     );
     if (partialMatch) return partialMatch;
 
-    // 4. Consonant Skeleton Match
-    const getConsonants = (str) => str.toLowerCase().replace(/h/g, '').replace(/[aeiou\s]/g, '');
+    // 6. Consonant Acronym Match (treats j and z as equivalent so "tarabuj" matches "TBZ")
+    const getConsonants = (str) => str.toLowerCase().replace(/z/g, 'j').replace(/h/g, '').replace(/[aeiou\s]/g, '');
     const spokenConsonants = getConsonants(joinedRaw);
 
     if (spokenConsonants.length >= 2) {
       let abbrevMatch = fruitsList.find(f => {
         if (f.length < 2 || f.length > 4 || f !== f.toUpperCase()) return false;
-        let codeChars = f.toLowerCase().split('');
+        let codeChars = f.toLowerCase().replace(/z/g, 'j').split('');
         let searchIdx = 0;
         for (let char of codeChars) {
           searchIdx = spokenConsonants.indexOf(char, searchIdx);
@@ -5398,7 +5465,7 @@
       if (abbrevMatch) return abbrevMatch;
     }
 
-    // 5. Fallback Title Case
+    // 7. Fallback Title Case
     return joinedRaw.charAt(0).toUpperCase() + joinedRaw.slice(1);
   }
 
@@ -5532,11 +5599,21 @@
       'ekhazar': 1000, 'ekhazaar': 1000, 'aikhazar': 1000, 'aikhazaar': 1000, 'ekhajar': 1000, 'ekhajaar': 1000,
       'dohazar': 2000, 'dohazaar': 2000, 'dohajar': 2000, 'dohajaar': 2000,
       'lakh': 100000, 'laakh': 100000
+
+      // Transliterated English Number Fallbacks (hi-IN backup)
+      'thri': 3, 'phor': 4, 'phaiv': 5, 'faiv': 5, 'siks': 6, 'sevan': 7, 'nain': 9,
+      'ilevan': 11, 'tvelv': 12, 'thartin': 13, 'phortin': 14, 'fortin': 14,
+      'phiphtin': 15, 'fiftin': 15, 'sikstin': 16, 'sevantin': 17, 'etin': 18, 'naintin': 19,
+      'tventi': 20, 'tharti': 30, 'phorti': 40, 'forti': 40, 'phiphti': 50, 'fifti': 50,
+      'siksti': 60, 'sevanti': 70, 'eti': 80, 'nainti': 90,
+      'handred': 100, 'handared': 100,
+      'thauzend': 1000, 'thauzand': 1000, 'thaujend': 1000, 'thaujand': 1000
     };
 
     const custList = typeof allCustomers !== 'undefined' ? allCustomers : [];
     const fruitKnownSet = new Set([
       ...Object.keys(window.fruitAliasMap || {}),
+      ...Object.values(window.fruitAliasMap || {}).map(v => v.toLowerCase()),
       ...(window.allFruits || []).map(f => f.toLowerCase())
     ]);
 
