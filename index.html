@@ -5233,12 +5233,11 @@
     if (checkboxes.length > 0) handleSmartSettleCheck(checkboxes[0]);
   }
 
-// =====================================================================
-  // --- PHASE 1: VOICE DICTATION & SMART ALIAS ENGINE ---
   // =====================================================================
-  
+  // --- PHASE 1: VOICE DICTATION & SMART ALIAS ENGINE (SILENT hi-IN) ---
+  // =====================================================================
   const DEFAULT_FRUIT_ALIASES = {
-    'chikoo': 'Chikoo', 'chiku': 'Chikoo', 'cheeku': 'Chikoo', 'chiko': 'Chikoo',
+    'chikoo': 'Chikoo', 'chiku': 'Chikoo', 'cheeku': 'Chikoo', 'cheekoo': 'Chikoo', 'chiko': 'Chikoo',
     'amrood': 'AMD', 'amrud': 'AMD', 'amarud': 'AMD', 'amroodh': 'AMD', 'guava': 'AMD',
     'tarbooz': 'TBZ', 'tarbuj': 'TBZ', 'tarbuz': 'TBZ', 'watermelon': 'TBZ',
     'kharbooja': 'KBJ', 'kharbuja': 'KBJ', 'kharbuza': 'KBJ', 'muskmelon': 'KBJ',
@@ -5246,11 +5245,11 @@
     'angur': 'Grapes', 'angoor': 'Grapes', 'grapes': 'Grapes',
     'sarda': 'Sarda', 'sharda': 'Sarda', 'sardha': 'Sarda',
     'fit': 'Fit', 'feet': 'Fit', 'feat': 'Fit',
-    'others': 'Others', 'other': 'Others', 'adarsh': 'Others', 'athar': 'Others', 'udhar': 'Others', 'adar': 'Others',
+    'others': 'Others', 'other': 'Others', 'adarsh': 'Others', 'athar': 'Others', 'udhar': 'Others', 'adar': 'Others', 'adars': 'Others',
     'sharifa': 'Sharifa', 'sitafal': 'Sharifa',
-    'anar': 'Anar', 'pomegranate': 'Anar',
+    'anar': 'Anar', 'anaar': 'Anar', 'pomegranate': 'Anar',
     'aam': 'Mango', 'mango': 'Mango',
-    'daab': 'Daab', 'dab': 'Daab', 'dub': 'Daab', 'nariyal paani': 'Daab', 'nariyal pani': 'Daab', 'narial pani': 'Daab', 'tender coconut': 'Daab',
+    'daab': 'Daab', 'dab': 'Daab', 'dub': 'Daab', 'nariyal paani': 'Daab', 'nariyal pani': 'Daab', 'narial pani': 'Daab', 'nariyal panee': 'Daab', 'nariyal paanee': 'Daab', 'tender coconut': 'Daab',
     'nariyal': 'Coconut', 'narial': 'Coconut', 'coconut': 'Coconut'
   };
 
@@ -5259,7 +5258,6 @@
     DEFAULT_FRUIT_ALIASES, 
     JSON.parse(localStorage.getItem('learnedFruitAliases') || '{}')
   );
-  // Force default overrides in case of old cached test data
   Object.assign(window.fruitAliasMap, DEFAULT_FRUIT_ALIASES);
 
   function learnFruitAlias(spokenWord, finalCode) {
@@ -5271,6 +5269,88 @@
     window.fruitAliasMap[cleanSpoken] = cleanFinal;
     localStorage.setItem('learnedFruitAliases', JSON.stringify(window.fruitAliasMap));
     showToast(`Learned voice shortcut: "${spokenWord}" ➔ ${cleanFinal}`, "success");
+  }
+
+  // Transliterates Devanagari (hi-IN output) to phonetic Latin so customer & fruit matchers work identically
+  function transliterateDevanagariToLatin(input) {
+    if (!input || !/[\u0900-\u097F]/.test(input)) return input;
+
+    // 1. Convert Devanagari digits ०-९ -> 0-9
+    const devDigits = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
+    let text = input.replace(/[०-९]/g, ch => devDigits[ch] || ch);
+
+    // 2. Spoken English initials in Devanagari (e.g. "एन जी" -> "n g", "डी बी" -> "d b")
+    const spokenLetters = {
+      'एन': 'n', 'ऐन': 'n', 'जी': 'g', 'डी': 'd', 'बी': 'b', 'एस': 's',
+      'आर': 'r', 'पी': 'p', 'टी': 't', 'वी': 'v', 'एम': 'm', 'एल': 'l',
+      'सी': 'c', 'एच': 'h', 'जे': 'j', 'वाई': 'y', 'जेड': 'z'
+    };
+
+    const vowels = {
+      'अ': 'a', 'आ': 'aa', 'इ': 'i', 'ई': 'ee', 'उ': 'u', 'ऊ': 'oo',
+      'ऋ': 'ri', 'ए': 'e', 'ऐ': 'ai', 'ओ': 'o', 'औ': 'au'
+    };
+
+    const consonants = {
+      'क': 'k', 'ख': 'kh', 'ग': 'g', 'घ': 'gh', 'ङ': 'ng',
+      'च': 'ch', 'छ': 'chh', 'ज': 'j', 'झ': 'jh', 'ञ': 'ny',
+      'ट': 't', 'ठ': 'th', 'ड': 'd', 'ढ': 'dh', 'ण': 'n',
+      'त': 't', 'थ': 'th', 'द': 'd', 'ध': 'dh', 'न': 'n',
+      'प': 'p', 'फ': 'ph', 'ब': 'b', 'भ': 'bh', 'म': 'm',
+      'य': 'y', 'र': 'r', 'ल': 'l', 'व': 'v',
+      'श': 'sh', 'ष': 'sh', 'स': 's', 'ह': 'h',
+      'क़': 'q', 'ख़': 'kh', 'ग़': 'gh', 'ज़': 'z', 'ड़': 'r', 'ढ़': 'rh', 'फ़': 'f'
+    };
+
+    const matras = {
+      'ा': 'a', 'ि': 'i', 'ी': 'ee', 'ु': 'u', 'ू': 'oo',
+      'ृ': 'ri', 'े': 'e', 'ै': 'ai', 'ो': 'o', 'ौ': 'au', '्': ''
+    };
+
+    const nasal = { 'ं': 'n', 'ँ': 'n', 'ः': 'h' };
+
+    return text.split(/\s+/).map(word => {
+      if (!/[\u0900-\u097F]/.test(word)) return word;
+      if (spokenLetters[word]) return spokenLetters[word];
+
+      let out = '';
+      for (let i = 0; i < word.length; i++) {
+        const ch = word[i];
+        const next = word[i + 1];
+
+        // Handle Nukta two-char sequences (e.g., ज़ = ज + ़)
+        if (next === '़' && consonants[ch + '़']) {
+          const base = consonants[ch + '़'];
+          const afterNukta = word[i + 2];
+          if (afterNukta && matras.hasOwnProperty(afterNukta)) {
+            out += base + matras[afterNukta];
+            i += 2;
+          } else {
+            out += base + (i + 2 < word.length ? 'a' : '');
+            i += 1;
+          }
+          continue;
+        }
+
+        if (vowels[ch]) {
+          out += vowels[ch];
+        } else if (consonants[ch]) {
+          const base = consonants[ch];
+          if (next && matras.hasOwnProperty(next)) {
+            out += base + matras[next];
+            i++;
+          } else {
+            // Inherent 'a' except at end of word (schwa deletion)
+            out += base + (i < word.length - 1 ? 'a' : '');
+          }
+        } else if (nasal[ch]) {
+          out += nasal[ch];
+        } else if (!matras.hasOwnProperty(ch) && ch !== '़') {
+          out += ch;
+        }
+      }
+      return out;
+    }).join(' ');
   }
 
   function resolveSpokenFruit(rawWordsArray) {
@@ -5286,7 +5366,6 @@
     if (window.fruitAliasMap[joinedRaw]) return window.fruitAliasMap[joinedRaw];
     if (window.fruitAliasMap[collapsedLetters]) return window.fruitAliasMap[collapsedLetters];
 
-    // Check individual words inside phrase as fallback
     for (let w of rawWordsArray) {
       if (window.fruitAliasMap[w]) return window.fruitAliasMap[w];
     }
@@ -5332,7 +5411,7 @@
       return;
     }
 
-    const btnId = context === 'add' ? 'voiceAddBtn' : 'editVoiceAddBtn';
+    const btnId = context === 'add' ? 'voiceAddBtn' : (context === 'edit' ? 'editVoiceAddBtn' : 'bulkVoiceBtnFooter');
     const btn = document.getElementById(btnId);
 
     if (activeVoiceRecognition) {
@@ -5342,16 +5421,16 @@
 
     const recognition = new SpeechRecognition();
     activeVoiceRecognition = recognition;
-    recognition.lang = 'en-IN';
+    recognition.lang = 'hi-IN';
     recognition.continuous = false;
     recognition.interimResults = true;
     recognition.maxAlternatives = 3;
 
-    let finalTranscript = '';
+    let finalAlternatives = ['', '', ''];
     let latestInterim = '';
 
     recognition.onstart = function() {
-      btn.classList.add('mic-active');
+      if (btn) btn.classList.add('mic-active');
       showToast("🎤 Listening... Speak '10 Anar 850'", "info");
     };
 
@@ -5359,12 +5438,18 @@
       latestInterim = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         if (event.results[i].isFinal) {
-          finalTranscript += event.results[i][0].transcript + ' ';
+          const altsCount = Math.min(event.results[i].length, 3);
+          for (let a = 0; a < altsCount; a++) {
+            finalAlternatives[a] += event.results[i][a].transcript + ' ';
+          }
+          for (let a = altsCount; a < 3; a++) {
+            finalAlternatives[a] += event.results[i][0].transcript + ' ';
+          }
         } else {
           latestInterim += event.results[i][0].transcript;
         }
       }
-      const preview = (finalTranscript + latestInterim).trim();
+      const preview = (finalAlternatives[0] + latestInterim).trim();
       if (preview) {
         const toast = document.getElementById("toast");
         if (toast) toast.innerText = `🎤 "${preview}"`;
@@ -5373,34 +5458,56 @@
 
     recognition.onerror = function(event) {
       activeVoiceRecognition = null;
-      btn.classList.remove('mic-active');
+      if (btn) btn.classList.remove('mic-active');
       showToast("Mic error: " + event.error, "error");
     };
 
     recognition.onend = function() {
       activeVoiceRecognition = null;
-      btn.classList.remove('mic-active');
-      const fullText = (finalTranscript || latestInterim).trim();
-      if (fullText) {
-        processDictation(fullText, context);
+      if (btn) btn.classList.remove('mic-active');
+      const candidates = finalAlternatives.map(t => t.trim()).filter(Boolean);
+      if (candidates.length === 0 && latestInterim.trim()) {
+        candidates.push(latestInterim.trim());
+      }
+      if (candidates.length > 0) {
+        processDictation(candidates, context);
       }
     };
 
     recognition.start();
   }
 
-  function processDictation(transcript, context) {
-  const wordToNum = {
-      'zero': 0, 'one': 1, 'won': 1, 'ek': 1, 'aik': 1, 'two': 2, 'to': 2, 'too': 2, 'do': 2,
-      'three': 3, 'tree': 3, 'teen': 3, 'four': 4, 'for': 4, 'char': 4,
-      'five': 5, 'panch': 5, 'paanch': 5, 'six': 6, 'che': 6, 'chhe': 6,
-      'seven': 7, 'saat': 7, 'eight': 8, 'ate': 8, 'aath': 8, 'nine': 9, 'nau': 9,
-      'ten': 10, 'das': 10, 'dus': 10, 'eleven': 11, 'gyarah': 11, 'twelve': 12, 'barah': 12,
-      'thirteen': 13, 'terah': 13, 'fourteen': 14, 'chaudah': 14, 'fifteen': 15, 'pandrah': 15,
-      'sixteen': 16, 'solah': 16, 'seventeen': 17, 'satrah': 17, 'eighteen': 18, 'atharah': 18,
-      'nineteen': 19, 'unnis': 19, 'twenty': 20, 'bees': 20, 'thirty': 30, 'tees': 30,
-      'forty': 40, 'chalis': 40, 'fifty': 50, 'pachas': 50, 'sixty': 60, 'saath': 60,
-      'seventy': 70, 'sattar': 70, 'eighty': 80, 'assi': 80, 'ninety': 90, 'nabbe': 90,
+  function processDictation(transcriptInput, context) {
+    const wordToNum = {
+      'zero': 0, 'shunya': 0, 'sifar': 0,
+      'one': 1, 'won': 1, 'ek': 1, 'aik': 1, 'ekk': 1,
+      'two': 2, 'to': 2, 'too': 2, 'do': 2, 'doo': 2,
+      'three': 3, 'tree': 3, 'teen': 3, 'tin': 3,
+      'four': 4, 'for': 4, 'char': 4, 'chaar': 4,
+      'five': 5, 'panch': 5, 'paanch': 5,
+      'six': 6, 'che': 6, 'cheh': 6, 'chhe': 6, 'chheh': 6, 'chhah': 6, 'chay': 6, 'chhai': 6,
+      'seven': 7, 'saat': 7, 'sat': 7,
+      'eight': 8, 'ate': 8, 'aath': 8, 'ath': 8, 'aat': 8,
+      'nine': 9, 'nau': 9, 'nao': 9, 'nou': 9,
+      'ten': 10, 'das': 10, 'dus': 10,
+      'eleven': 11, 'gyarah': 11, 'gyara': 11,
+      'twelve': 12, 'barah': 12, 'bara': 12,
+      'thirteen': 13, 'terah': 13, 'tera': 13,
+      'fourteen': 14, 'chaudah': 14, 'chauda': 14,
+      'fifteen': 15, 'pandrah': 15, 'pandra': 15,
+      'sixteen': 16, 'solah': 16, 'sola': 16,
+      'seventeen': 17, 'satrah': 17, 'satra': 17,
+      'eighteen': 18, 'atharah': 18, 'athara': 18,
+      'nineteen': 19, 'unnis': 19, 'unnees': 19,
+      'twenty': 20, 'bees': 20,
+      'twentyfive': 25, 'pachis': 25, 'pachchis': 25,
+      'thirty': 30, 'tees': 30,
+      'forty': 40, 'chalis': 40, 'chaalis': 40,
+      'fifty': 50, 'pachas': 50, 'pachaas': 50,
+      'sixty': 60, 'saath': 60,
+      'seventy': 70, 'sattar': 70,
+      'eighty': 80, 'assi': 80,
+      'ninety': 90, 'nabbe': 90,
 
       // Base Hundreds
       'hundred': 100, 'sau': 100, 'so': 100, 'soo': 100,
@@ -5408,59 +5515,103 @@
       // Hindi Merged Hundreds
       'dosau': 200, 'doso': 200, 'dosoo': 200,
       'teensau': 300, 'teenso': 300, 'teensoo': 300,
-      'charsau': 400, 'charso': 400, 'charsoo': 400,
+      'charsau': 400, 'charso': 400, 'charsoo': 400, 'chaarsau': 400, 'chaarso': 400,
       'paanchsau': 500, 'paanchso': 500, 'paanchsoo': 500, 'pansau': 500, 'panso': 500, 'pansoo': 500, 'panchso': 500, 'panchsoo': 500,
-      'chesau': 600, 'cheso': 600, 'chesoo': 600, 'chhesau': 600, 'chheso': 600, 'chhesoo': 600,
+      'chesau': 600, 'cheso': 600, 'chesoo': 600, 'chhesau': 600, 'chheso': 600, 'chhesoo': 600, 'chehsau': 600, 'chehso': 600,
       'saatsau': 700, 'saatso': 700, 'saatsoo': 700,
       'aathsau': 800, 'aathso': 800, 'aathsoo': 800, 'athso': 800, 'athsoo': 800,
       'nausau': 900, 'nauso': 900, 'nausoo': 900,
 
-      // Common Fractions
+      // Common Hindi Fractions
+      'sawa': 1.25, 'sawasau': 125, 'sawaso': 125,
       'dedh': 1.5, 'dedhsau': 150, 'dedhso': 150, 'dedhsoo': 150,
       'dhai': 2.5, 'dhaisau': 250, 'dhaiso': 250, 'dhaisoo': 250,
 
       // Thousands & Lakhs
-      'thousand': 1000, 'hazar': 1000, 'hazaar': 1000, 'hajar': 1000,
-      'ekhazar': 1000, 'ekhazaar': 1000, 'aikhazar': 1000, 'aikhazaar': 1000,
-      'dohazar': 2000, 'dohazaar': 2000,
+      'thousand': 1000, 'hazar': 1000, 'hazaar': 1000, 'hajar': 1000, 'hajaar': 1000, 'hazard': 1000,
+      'ekhazar': 1000, 'ekhazaar': 1000, 'aikhazar': 1000, 'aikhazaar': 1000, 'ekhajar': 1000, 'ekhajaar': 1000,
+      'dohazar': 2000, 'dohazaar': 2000, 'dohajar': 2000, 'dohajaar': 2000,
       'lakh': 100000, 'laakh': 100000
     };
 
-    // STT PRE-PROCESSING: Compress STT expansions ("number 10" -> "n 10")
-    let cleanStr = transcript.toLowerCase()
-      .replace(/\b(number|no\.?|num)\b\s*(?=\d)/gi, 'n ') 
-      .replace(/(\d+):(\d+)/g, '$1$2')
-      .replace(/₹|rs\.?|inr|rupees?|\/-/gi, ' ')
-      .replace(/,/g, '')
-      .replace(/(\d+)([a-z])/g, '$1 $2')
-      .replace(/([a-z])(\d+)/g, '$1 $2')
-      .replace(/\s+/g, ' ')
-      .trim();
+    const custList = typeof allCustomers !== 'undefined' ? allCustomers : [];
+    const fruitKnownSet = new Set([
+      ...Object.keys(window.fruitAliasMap || {}),
+      ...(window.allFruits || []).map(f => f.toLowerCase())
+    ]);
 
-    let rawTokens = cleanStr.split(' ');
-    const fillerWords = new Set(['and', 'aur', 'at', 'rate', 'ka', 'ke', 'ki', 'peti', 'box', 'kg']);
-    let stream = [];
-
-    rawTokens.forEach(t => {
-      if (fillerWords.has(t)) return;
-      if (wordToNum.hasOwnProperty(t)) {
-        stream.push({ type: 'num', val: wordToNum[t] });
-      } else if (!isNaN(parseFloat(t)) && isFinite(t)) {
-        stream.push({ type: 'num', val: parseFloat(t) });
-      } else {
-        stream.push({ type: 'word', val: t });
+    function getEditDistance(a, b) {
+      if (a.length === 0) return b.length;
+      if (b.length === 0) return a.length;
+      const matrix = [];
+      for (let i = 0; i <= b.length; i++) matrix[i] = [i];
+      for (let j = 0; j <= a.length; j++) matrix[0][j] = j;
+      for (let i = 1; i <= b.length; i++) {
+        for (let j = 1; j <= a.length; j++) {
+          if (b.charAt(i - 1) === a.charAt(j - 1)) {
+            matrix[i][j] = matrix[i - 1][j - 1];
+          } else {
+            matrix[i][j] = Math.min(matrix[i - 1][j - 1] + 1, Math.min(matrix[i][j - 1] + 1, matrix[i - 1][j] + 1));
+          }
+        }
       }
-    });
+      return matrix[b.length][a.length];
+    }
 
-    let segments = [];
-    stream.forEach(item => {
-      let last = segments[segments.length - 1];
-      if (!last || last.type !== item.type) {
-        segments.push({ type: item.type, items: [item.val] });
-      } else {
-        last.items.push(item.val);
+    function phoneticSkeleton(str) {
+      return str.toLowerCase()
+        .replace(/\b(ji|jee)\b/g, 'g')
+        .replace(/ph/g, 'f')
+        .replace(/sh/g, 's')
+        .replace(/p/g, 'b')
+        .replace(/t/g, 'd')
+        .replace(/k/g, 'g')
+        .replace(/w/g, 'v')
+        .replace(/h/g, '')
+        .replace(/[aeiou\s\.]/g, '')
+        .replace(/(.)\1+/g, '$1');
+    }
+
+    function getSmartCustomerMatch(rawName) {
+      if (!rawName) return '';
+      const preCleaned = rawName.replace(/\b(ji|jee)\b/gi, 'G');
+      const lowerRaw = preCleaned.toLowerCase().trim();
+      const lowerClean = lowerRaw.replace(/\s+/g, '');
+
+      const matches = custList.filter(c => c.toLowerCase().includes(lowerRaw) || lowerRaw.includes(c.toLowerCase()));
+      if (matches.length === 1) return matches[0];
+      if (matches.length > 1) {
+        const exact = matches.find(c => c.toLowerCase() === lowerRaw);
+        if (exact) return exact;
       }
-    });
+
+      const rawSkel = phoneticSkeleton(preCleaned);
+      if (rawSkel.length >= 4) {
+        const skelMatches = custList.filter(c => phoneticSkeleton(c) === rawSkel);
+        if (skelMatches.length === 1) return skelMatches[0];
+        if (skelMatches.length > 1) {
+          skelMatches.sort((a, b) => getEditDistance(lowerClean, a.toLowerCase().replace(/\s+/g, '')) - getEditDistance(lowerClean, b.toLowerCase().replace(/\s+/g, '')));
+          return skelMatches[0];
+        }
+      }
+
+      let bestMatch = '';
+      let lowestScore = 999;
+      custList.forEach(c => {
+        let cleanCust = c.toLowerCase().replace(/\s+/g, '');
+        let rawDist = getEditDistance(lowerClean, cleanCust);
+        let skelDist = getEditDistance(rawSkel, phoneticSkeleton(c));
+        let score = Math.min(rawDist, skelDist + 0.5);
+        if (score < lowestScore) {
+          lowestScore = score;
+          bestMatch = c;
+        }
+      });
+
+      let threshold = lowerClean.length <= 5 ? 1 : Math.min(4, Math.floor(lowerClean.length * 0.3));
+      if (lowestScore <= threshold && bestMatch) return bestMatch;
+      return rawName;
+    }
 
     function resolveNumberGroup(nums) {
       if (nums.length === 1) return [nums[0]];
@@ -5489,200 +5640,183 @@
       return combined;
     }
 
-    let parsedItems = [];
-    let currentItem = { customer: '', qty: 0, fruit: '', price: 0, rawSpoken: [] };
-    let globalCust = ''; 
-    const custList = typeof allCustomers !== 'undefined' ? allCustomers : [];
+    function parseSingleTranscript(rawTranscript) {
+      // Transliterate Devanagari first so hi-IN output runs through existing Latin matchers
+      const latinText = transliterateDevanagariToLatin(rawTranscript);
 
-    // SMART LINEAR STATE MACHINE
-    for (let s = 0; s < segments.length; s++) {
-      let seg = segments[s];
-      
-      if (seg.type === 'word') {
-        if (currentItem.qty === 0) {
-          currentItem.customer = (currentItem.customer + ' ' + seg.items.join(' ')).trim();
-          globalCust = currentItem.customer;
+      let cleanStr = latinText.toLowerCase()
+        .replace(/\b(number|no\.?|num)\b\s*(?=\d)/gi, 'n ')
+        .replace(/(\d+):(\d+)/g, '$1$2')
+        .replace(/₹|rs\.?|inr|rupees?|\/-/gi, ' ')
+        .replace(/,/g, '')
+        .replace(/(\d+)([a-z])/g, '$1 $2')
+        .replace(/([a-z])(\d+)/g, '$1 $2')
+        .replace(/\s+/g, ' ')
+        .trim();
+
+      let rawTokens = cleanStr.split(' ');
+      const fillerWords = new Set(['and', 'aur', 'at', 'rate', 'ka', 'ke', 'ki', 'peti', 'box', 'kg', 'kilo']);
+      // Slot-aware homophones for "cheh" (6) when spoken right before a known fruit
+      const slotSixWords = new Set(['chair', 'check', 'cheque', 'hey']);
+
+      let filteredTokens = rawTokens.filter(t => t && !fillerWords.has(t));
+      let stream = [];
+
+      filteredTokens.forEach((t, idx) => {
+        const nextTok = filteredTokens[idx + 1] || '';
+        if (wordToNum.hasOwnProperty(t)) {
+          stream.push({ type: 'num', val: wordToNum[t] });
+        } else if (slotSixWords.has(t) && fruitKnownSet.has(nextTok)) {
+          stream.push({ type: 'num', val: 6 });
+        } else if (!isNaN(parseFloat(t)) && isFinite(t)) {
+          stream.push({ type: 'num', val: parseFloat(t) });
         } else {
-          currentItem.fruit = (currentItem.fruit + ' ' + seg.items.join(' ')).trim();
+          stream.push({ type: 'word', val: t });
         }
-        currentItem.rawSpoken.push(...seg.items);
-        
-      } else if (seg.type === 'num') {
-        let resolved = resolveNumberGroup(seg.items);
-        
-        if (currentItem.qty === 0 && currentItem.fruit === '') {
-          
-          let baseName = currentItem.customer.trim();
-          let matchedTrailingNumber = false;
+      });
 
-          if (baseName !== '') {
-            let possibleCusts = custList.filter(c => {
+      let segments = [];
+      stream.forEach(item => {
+        let last = segments[segments.length - 1];
+        if (!last || last.type !== item.type) {
+          segments.push({ type: item.type, items: [item.val] });
+        } else {
+          last.items.push(item.val);
+        }
+      });
+
+      let parsedItems = [];
+      let currentItem = { customer: '', qty: 0, fruit: '', price: 0, rawSpoken: [] };
+      let globalCust = '';
+
+      for (let s = 0; s < segments.length; s++) {
+        let seg = segments[s];
+
+        if (seg.type === 'word') {
+          if (currentItem.qty === 0) {
+            currentItem.customer = (currentItem.customer + ' ' + seg.items.join(' ')).trim();
+            globalCust = currentItem.customer;
+          } else {
+            currentItem.fruit = (currentItem.fruit + ' ' + seg.items.join(' ')).trim();
+          }
+          currentItem.rawSpoken.push(...seg.items);
+
+        } else if (seg.type === 'num') {
+          let resolved = resolveNumberGroup(seg.items);
+
+          if (currentItem.qty === 0 && currentItem.fruit === '') {
+            let baseName = currentItem.customer.trim();
+            let matchedTrailingNumber = false;
+
+            if (baseName !== '') {
+              let possibleCusts = custList.filter(c => {
                 let cleanC = c.toLowerCase().trim();
-                if (!/\d+$/.test(cleanC)) return false; 
-                
+                if (!/\d+$/.test(cleanC)) return false;
+
                 let cleanCNoSpaces = cleanC.replace(/\s+/g, '');
                 let cleanBase = baseName.toLowerCase().replace(/\s+/g, '');
                 if (cleanCNoSpaces.startsWith(cleanBase)) return true;
-                
+
                 let cText = cleanC.replace(/[^a-z]/g, '');
                 let baseText = baseName.toLowerCase().replace(/[^a-z]/g, '');
-                return cText.startsWith(baseText) || (typeof getEditDistance === 'function' && getEditDistance(cText, baseText) <= 2);
-            });
+                return cText.startsWith(baseText) || getEditDistance(cText, baseText) <= 2;
+              });
 
-            if (possibleCusts.length > 0) {
+              if (possibleCusts.length > 0) {
                 possibleCusts.sort((a, b) => a.length - b.length);
                 for (let c of possibleCusts) {
-                    let match = c.trim().match(/\d+$/);
-                    if (match) {
-                        let custNum = match[0];
-                        
-                        if (resolved[0].toString() === custNum) {
-                            currentItem.customer = c; 
-                            globalCust = currentItem.customer;
-                            currentItem.rawSpoken.push(resolved[0]);
-                            
-                            // Assign the very next number to Quantity
-                            if (resolved.length > 1) {
-                                currentItem.qty = resolved[1]; 
-                            } else {
-                                currentItem.qty = 1; // Safe fallback if they omit it
-                            }
-                            matchedTrailingNumber = true;
-                            break;
-                        }
-                        
-                        let resStr = resolved[0].toString();
-                        if (resStr.startsWith(custNum) && resStr.length > custNum.length) {
-                            currentItem.customer = c;
-                            globalCust = currentItem.customer;
-                            currentItem.rawSpoken.push(custNum);
-                            
-                            let leftover = resStr.substring(custNum.length);
-                            currentItem.qty = parseInt(leftover, 10);
-                            matchedTrailingNumber = true;
-                            break;
-                        }
+                  let match = c.trim().match(/\d+$/);
+                  if (match) {
+                    let custNum = match[0];
+
+                    if (resolved[0].toString() === custNum) {
+                      currentItem.customer = c;
+                      globalCust = currentItem.customer;
+                      currentItem.rawSpoken.push(resolved[0]);
+                      currentItem.qty = resolved.length > 1 ? resolved[1] : 1;
+                      matchedTrailingNumber = true;
+                      break;
                     }
+
+                    let resStr = resolved[0].toString();
+                    if (resStr.startsWith(custNum) && resStr.length > custNum.length) {
+                      currentItem.customer = c;
+                      globalCust = currentItem.customer;
+                      currentItem.rawSpoken.push(custNum);
+                      currentItem.qty = parseInt(resStr.substring(custNum.length), 10);
+                      matchedTrailingNumber = true;
+                      break;
+                    }
+                  }
                 }
+              }
             }
+
+            if (!matchedTrailingNumber) {
+              currentItem.qty = resolved[0] || 0;
+            }
+
+          } else if (currentItem.qty > 0 && currentItem.fruit !== '') {
+            currentItem.price = resolved[0] || 0;
+
+            parsedItems.push({
+              customer: currentItem.customer.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+              qty: currentItem.qty,
+              fruit: resolveSpokenFruit(currentItem.fruit.split(' ')),
+              price: currentItem.price,
+              rawSpoken: currentItem.rawSpoken.join(' ')
+            });
+
+            currentItem = { customer: globalCust, qty: 0, fruit: '', price: 0, rawSpoken: [] };
+            if (resolved.length > 1) currentItem.qty = resolved[resolved.length - 1];
           }
-          
-          if (!matchedTrailingNumber) {
-            currentItem.qty = resolved[0] || 0;
-          }
-          
-        } else if (currentItem.qty > 0 && currentItem.fruit !== '') {
-          currentItem.price = resolved[0] || 0;
-          
-          parsedItems.push({
-            customer: currentItem.customer.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
-            qty: currentItem.qty,
-            fruit: resolveSpokenFruit(currentItem.fruit.split(' ')),
-            price: currentItem.price,
-            rawSpoken: currentItem.rawSpoken.join(' ')
-          });
-          
-          currentItem = { customer: globalCust, qty: 0, fruit: '', price: 0, rawSpoken: [] };
-          if (resolved.length > 1) currentItem.qty = resolved[resolved.length - 1]; 
         }
       }
+
+      if (currentItem.qty > 0 || currentItem.fruit !== '') {
+        parsedItems.push({
+          customer: currentItem.customer.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
+          qty: currentItem.qty,
+          fruit: currentItem.fruit ? resolveSpokenFruit(currentItem.fruit.split(' ')) : '',
+          price: currentItem.price || 0,
+          rawSpoken: currentItem.rawSpoken.join(' ')
+        });
+      }
+
+      // Score candidate so maxAlternatives picks the cleanest numeric + entity parse
+      let score = 0;
+      parsedItems.forEach(it => {
+        if (it.qty > 0 && it.fruit && it.price > 0) score += 10;
+        if (it.qty > 0) score += 2;
+        if (it.price > 0) score += 2;
+        if (it.fruit && fruitKnownSet.has(it.fruit.toLowerCase())) score += 4;
+        if (it.customer) {
+          const matchedCust = getSmartCustomerMatch(it.customer);
+          if (custList.some(c => c.toLowerCase() === matchedCust.toLowerCase())) score += 4;
+        }
+      });
+
+      return { transcript: rawTranscript, items: parsedItems, score };
     }
 
-    if (currentItem.qty > 0 || currentItem.fruit !== '') {
-        parsedItems.push({
-            customer: currentItem.customer.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' '),
-            qty: currentItem.qty,
-            fruit: currentItem.fruit ? resolveSpokenFruit(currentItem.fruit.split(' ')) : '',
-            price: currentItem.price || 0,
-            rawSpoken: currentItem.rawSpoken.join(' ')
-        });
-    }
+    const candidates = Array.isArray(transcriptInput) ? transcriptInput : [transcriptInput];
+    let bestResult = { transcript: candidates[0] || '', items: [], score: -1 };
+
+    candidates.forEach((cand, idx) => {
+      const parsed = parseSingleTranscript(cand);
+      // Slight tie-breaker bonus (+0.5) for primary alternative [0]
+      const weightedScore = parsed.score + (idx === 0 ? 0.5 : 0);
+      if (weightedScore > bestResult.score) {
+        bestResult = { ...parsed, score: weightedScore };
+      }
+    });
+
+    const transcript = bestResult.transcript;
+    const parsedItems = bestResult.items;
 
     if (parsedItems.length === 0) {
       showToast(`Heard "${transcript}" — Try 'Sanjay Mandi 10 Anar 850'`, "error");
       return;
-    }
-
-    // FUZZY MATCHER
-    function getEditDistance(a, b) {
-      if(a.length === 0) return b.length; 
-      if(b.length === 0) return a.length; 
-      var matrix = [];
-      for(var i = 0; i <= b.length; i++) { matrix[i] = [i]; }
-      for(var j = 0; j <= a.length; j++) { matrix[0][j] = j; }
-      for(var i = 1; i <= b.length; i++) {
-        for(var j = 1; j <= a.length; j++) {
-          if(b.charAt(i-1) == a.charAt(j-1)) {
-            matrix[i][j] = matrix[i-1][j-1];
-          } else {
-            matrix[i][j] = Math.min(matrix[i-1][j-1] + 1, Math.min(matrix[i][j-1] + 1, matrix[i-1][j] + 1));
-          }
-        }
-      }
-      return matrix[b.length][a.length];
-    }
-
-    function phoneticSkeleton(str) {
-      return str.toLowerCase()
-        .replace(/\b(ji|jee)\b/g, 'g')
-        .replace(/ph/g, 'f')
-        .replace(/sh/g, 's')
-        .replace(/p/g, 'b')
-        .replace(/t/g, 'd')
-        .replace(/k/g, 'g')
-        .replace(/w/g, 'v')
-        .replace(/h/g, '')
-        .replace(/[aeiou\s\.]/g, '')
-        .replace(/(.)\1+/g, '$1');
-    }
-
-    function getSmartCustomerMatch(rawName) {
-      if (!rawName) return '';
-      // Pre-clean "N Ji" -> "NG" before matching
-      const preCleaned = rawName.replace(/\b(ji|jee)\b/gi, 'G');
-      const lowerRaw = preCleaned.toLowerCase().trim();
-      const lowerClean = lowerRaw.replace(/\s+/g, '');
-
-      // 1. Direct exact or unique substring match
-      const matches = custList.filter(c => c.toLowerCase().includes(lowerRaw) || lowerRaw.includes(c.toLowerCase()));
-      if (matches.length === 1) return matches[0];
-      if (matches.length > 1) {
-        const exact = matches.find(c => c.toLowerCase() === lowerRaw);
-        if (exact) return exact;
-      }
-
-      // 2. Phonetic Skeleton Match (handles Ramchandra N Ji -> Ram Chandar NG, Narendra Patti -> Narinder Baddi)
-      const rawSkel = phoneticSkeleton(preCleaned);
-      if (rawSkel.length >= 4) {
-        const skelMatches = custList.filter(c => phoneticSkeleton(c) === rawSkel);
-        if (skelMatches.length === 1) return skelMatches[0];
-        if (skelMatches.length > 1) {
-          skelMatches.sort((a, b) => getEditDistance(lowerClean, a.toLowerCase().replace(/\s+/g, '')) - getEditDistance(lowerClean, b.toLowerCase().replace(/\s+/g, '')));
-          return skelMatches[0];
-        }
-      }
-
-      // 3. Proportional Fuzzy Fallback (Levenshtein on both raw and phonetic skeletons)
-      let bestMatch = '';
-      let lowestScore = 999;
-
-      custList.forEach(c => {
-        let cleanCust = c.toLowerCase().replace(/\s+/g, '');
-        let rawDist = getEditDistance(lowerClean, cleanCust);
-        let skelDist = getEditDistance(rawSkel, phoneticSkeleton(c));
-        let score = Math.min(rawDist, skelDist + 0.5);
-        if (score < lowestScore) {
-          lowestScore = score;
-          bestMatch = c;
-        }
-      });
-
-      let threshold = lowerClean.length <= 5 ? 1 : Math.min(4, Math.floor(lowerClean.length * 0.3));
-      if (lowestScore <= threshold && bestMatch) {
-        return bestMatch;
-      }
-
-      return rawName;
     }
 
     if (context === 'bulk') {
@@ -5692,72 +5826,68 @@
 
       parsedItems.forEach((item, index) => {
         let smartCust = getSmartCustomerMatch(item.customer);
-        let targetCust = smartCust || lastCust; 
-        lastCust = targetCust; 
+        let targetCust = smartCust || lastCust;
+        lastCust = targetCust;
 
         const rows = document.querySelectorAll('.bulk-row');
         const lastRow = rows[rows.length - 1];
         let qtyInput = lastRow.querySelector('.bulk-qty');
         let fruitInput = lastRow.querySelector('.bulk-fruit');
-        
+
         if (index === 0 && qtyInput && !qtyInput.value && fruitInput && !fruitInput.value) {
-            qtyInput.value = item.qty;
-            fruitInput.value = item.fruit;
-            lastRow.querySelector('.bulk-price').value = item.price;
-            
-            let custInput = lastRow.querySelector('.bulk-cust');
-            if (targetCust && !custInput.value) {
-                custInput.value = targetCust;
-                if (typeof checkBulkExactMatch === 'function') checkBulkExactMatch(custInput);
-            }
-            if (item.rawSpoken) lastRow.setAttribute('data-spoken-fruit', item.rawSpoken);
-            
-            validateNotebookInput(custInput, 'customer');
-            validateNotebookInput(fruitInput, 'fruit');
+          qtyInput.value = item.qty;
+          fruitInput.value = item.fruit;
+          lastRow.querySelector('.bulk-price').value = item.price;
+
+          let custInput = lastRow.querySelector('.bulk-cust');
+          if (targetCust && !custInput.value) {
+            custInput.value = targetCust;
+            if (typeof checkBulkExactMatch === 'function') checkBulkExactMatch(custInput);
+          }
+          if (item.rawSpoken) lastRow.setAttribute('data-spoken-fruit', item.rawSpoken);
+
+          validateNotebookInput(custInput, 'customer');
+          validateNotebookInput(fruitInput, 'fruit');
         } else {
-            if (typeof addBulkRow === 'function') {
-                addBulkRow({ customer: targetCust, qty: item.qty, fruit: item.fruit, price: item.price });
-                const updatedRows = document.querySelectorAll('.bulk-row');
-                const newRow = updatedRows[updatedRows.length - 1];
-                
-                let custInput = newRow.querySelector('.bulk-cust');
-                let newFruitInput = newRow.querySelector('.bulk-fruit');
-                
-                if (custInput && custInput.value && typeof checkBulkExactMatch === 'function') {
-                    checkBulkExactMatch(custInput); 
-                }
-                if (item.rawSpoken) newRow.setAttribute('data-spoken-fruit', item.rawSpoken);
-                
-                validateNotebookInput(custInput, 'customer');
-                validateNotebookInput(newFruitInput, 'fruit');
+          if (typeof addBulkRow === 'function') {
+            addBulkRow({ customer: targetCust, qty: item.qty, fruit: item.fruit, price: item.price });
+            const updatedRows = document.querySelectorAll('.bulk-row');
+            const newRow = updatedRows[updatedRows.length - 1];
+
+            let custInput = newRow.querySelector('.bulk-cust');
+            let newFruitInput = newRow.querySelector('.bulk-fruit');
+
+            if (custInput && custInput.value && typeof checkBulkExactMatch === 'function') {
+              checkBulkExactMatch(custInput);
             }
+            if (item.rawSpoken) newRow.setAttribute('data-spoken-fruit', item.rawSpoken);
+
+            validateNotebookInput(custInput, 'customer');
+            validateNotebookInput(newFruitInput, 'fruit');
+          }
         }
       });
-      
-      // This single call instantly calculates all row badges and the consolidated preview
+
       if (typeof updateBulkTotal === 'function') updateBulkTotal();
       if (typeof saveBulkDraft === 'function') saveBulkDraft();
       showToast(`🎤 "${transcript}" ➔ Added ${parsedItems.length} item(s)`, "success");
       if (typeof scrollToPreviewBox === 'function') scrollToPreviewBox();
 
     } else {
-      // Logic for Add/Edit Modal
       const containerId = context === 'edit' ? 'editDetailsContainer' : 'detailsContainer';
       const dateInputId = context === 'edit' ? 'editDate' : 'entryDate';
       const mainDate = document.getElementById(dateInputId).value;
-      
+
       parsedItems.forEach(item => {
-        // Drop the parsed quantities, fruits, and prices into the standard detailed layout
         addDisplayRow(containerId, item.fruit, item.qty, item.price, mainDate, false);
       });
-      
-      // Instantly calculate the new grand total and save the draft
+
       if (context === 'edit') {
         saveEditDraft();
       } else {
         saveEntryDraft();
       }
-      
+
       showToast(`🎤 "${transcript}" ➔ Added ${parsedItems.length} item(s)`, "success");
     }
   }
