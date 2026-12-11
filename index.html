@@ -1213,6 +1213,18 @@
     </div>
   </div>
 
+  <!-- ==================== BULK SKIPPED NOTICE MODAL ==================== -->
+  <div id="bulkSkipModal" class="modal-overlay" style="z-index: 3650;">
+    <div class="card" style="width: 100%; max-width: 340px; text-align: center; padding: 22px 18px;">
+      <div style="font-size: 36px; margin-bottom: 6px;">ℹ️</div>
+      <h3 id="bulkSkipTitle" style="margin-bottom: 6px; color: #e65100;">Entry Skipped</h3>
+      <p id="bulkSkipSubtitle" style="font-size: 13px; color: var(--text-muted); margin: 0 0 12px 0; line-height: 1.4;"></p>
+      <div id="bulkSkipList" style="font-size: 13px; color: var(--text-main); margin-bottom: 12px; line-height: 1.6; text-align: left; background: var(--bg-color); border: 1px solid var(--border-color); border-left: 4px solid #ff9800; padding: 10px 12px; border-radius: 8px; max-height: 150px; overflow-y: auto;"></div>
+      <p style="font-size: 11px; color: var(--text-light); margin: 0 0 16px 0;">To modify items, edit from the customer's Ledger.</p>
+      <button class="btn btn-blue btn-sm" style="width: 100%; border-radius: 8px;" onclick="closeBulkSkipModal()">OK</button>
+    </div>
+  </div>
+
   <!-- ==================== ITEM DETAIL MODAL ==================== -->
   <div id="itemModalOverlay" class="modal-overlay no-print" style="z-index: 100;">
     <div class="card modal" style="width: 90%; max-width: 350px; background: var(--card-bg); padding: 20px; border-radius: 10px;">
@@ -6143,6 +6155,27 @@
     updateBulkTotal();
   }
 
+  function showBulkSkipModal(savedCount, skippedList) {
+    const titleEl = document.getElementById('bulkSkipTitle');
+    const subEl = document.getElementById('bulkSkipSubtitle');
+    const listEl = document.getElementById('bulkSkipList');
+
+    if (savedCount === 0) {
+      titleEl.innerText = skippedList.length === 1 ? 'Entry Skipped' : `${skippedList.length} Entries Skipped`;
+      subEl.innerText = 'Detailed items already exist for this date:';
+    } else {
+      titleEl.innerText = `Saved ${savedCount}, Skipped ${skippedList.length}`;
+      subEl.innerText = 'Already have detailed items for this date:';
+    }
+
+    listEl.innerHTML = skippedList.map(name => `<div>• <strong>${name}</strong></div>`).join('');
+    document.getElementById('bulkSkipModal').style.display = 'flex';
+  }
+
+  function closeBulkSkipModal() {
+    document.getElementById('bulkSkipModal').style.display = 'none';
+  }
+
   async function submitBulkEntries(forceDuplicate = false, confirmNewCustomer = false) {
     const dateVal = document.getElementById('bulkDate').value;
     const mode = document.getElementById('bulkEntryMode').value;
@@ -6305,10 +6338,11 @@
           if (typeof syncLocalInitDataCache === 'function') syncLocalInitDataCache();
         }
 
-        // Show success, or success + skipped warning!
-        if (res.skipped && res.skipped.length > 0) {
-          alert(`Saved entries successfully!\n\nHowever, the following customers ALREADY HAVE detailed entries for this date and were SKIPPED:\n\n• ${res.skipped.join('\n• ')}\n\nPlease go to their individual Ledger screen to modify their items.`);
-          showToast(`Saved. Skipped ${res.skipped.length} existing entries.`, "info");
+        const skippedList = Array.isArray(res.skipped) ? res.skipped : [];
+        const savedCount = Math.max(0, validRows.length - skippedList.length);
+
+        if (skippedList.length > 0) {
+          showBulkSkipModal(savedCount, skippedList);
         } else {
           showToast(`Saved ${validRows.length} grouped entries successfully!`, "success");
         }
