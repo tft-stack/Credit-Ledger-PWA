@@ -6339,7 +6339,7 @@
     
     const updateArray = (dataArray) => {
       if (!dataArray) return;
-      let cust = dataArray.find(c => c.name.toLowerCase() === targetName);
+      let cust = dataArray.find(c => (c.name || '').toLowerCase().trim() === targetName);
       if (cust) {
         cust.balance += balanceChange;
       } else {
@@ -6348,7 +6348,11 @@
     };
 
     updateArray(currentDashboardData);
-    if (window.currentDashboardDataPayload) {
+    if (
+      window.currentDashboardDataPayload &&
+      window.currentDashboardDataPayload.customers &&
+      window.currentDashboardDataPayload.customers !== currentDashboardData
+    ) {
       updateArray(window.currentDashboardDataPayload.customers);
     }
     
