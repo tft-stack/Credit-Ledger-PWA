@@ -6323,7 +6323,7 @@
             if (k.startsWith(prefix)) delete window.localLedgerCache[k];
           });
         });
-        syncAllLedgersSnapshot(true);
+        setTimeout(() => syncAllLedgersSnapshot(false), 3000);
         
         // Add new customers to autocomplete list
         if (newCustomers.length > 0) {
