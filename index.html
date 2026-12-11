@@ -2726,10 +2726,16 @@
   let editingRow = null; 
   let currentActiveContainer = 'detailsContainer'; 
 
+  function formatLocalYMD(dateInput) {
+    const d = dateInput ? new Date(dateInput) : new Date();
+    if (isNaN(d.getTime())) return '';
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+  
   function openItemModal(btn = null, context = 'add') {
     const containerId = context === 'edit' ? 'editDetailsContainer' : 'detailsContainer';
     
-    let defaultDate = new Date().toISOString().split('T')[0];
+    let defaultDate = formatLocalYMD();
     const container = document.getElementById(containerId);
     const rows = container.querySelectorAll('.detail-row');
     
@@ -3817,7 +3823,7 @@
         if (row.details && row.details.length > 0) {
           row.details.forEach(d => {
             let rowDate = '';
-            if (row.rawDate) rowDate = new Date(row.rawDate).toISOString().split('T')[0];
+            if (row.rawDate) rowDate = formatLocalYMD(row.rawDate);
             addDisplayRow('editDetailsContainer', d.fruit, d.qty, d.price, rowDate);
           });
         }
@@ -6272,7 +6278,19 @@
         isDashboardStale = true;
 
         let isPay = (typeVal === 'Payment' || typeVal === 'Amount Received');
-        validRows.forEach(e => updateLocalDashboardMemory(e.customerName, parseFloat(e.amount) || 0, isPay, dateVal));
+        const deltasToApply = Array.isArray(res.appliedDeltas)
+          ? res.appliedDeltas
+          : validRows.map(e => ({ customerName: e.customerName, delta: parseFloat(e.amount) || 0 }));
+        deltasToApply.forEach(d => updateLocalDashboardMemory(d.customerName, parseFloat(d.delta) || 0, isPay, dateVal));
+
+        // Clear stale RAM ledger cache for upgraded/new customers & refresh offline snapshot
+        validRows.forEach(e => {
+          const prefix = (e.customerName || '').toLowerCase().trim() + '_';
+          Object.keys(window.localLedgerCache).forEach(k => {
+            if (k.startsWith(prefix)) delete window.localLedgerCache[k];
+          });
+        });
+        syncAllLedgersSnapshot(true);
         
         // Add new customers to autocomplete list
         if (newCustomers.length > 0) {
