@@ -1638,7 +1638,19 @@
       archiveBtn.style.display = (perms.settleAccess === 'Full') ? 'flex' : 'none';
     }
 
-    // 6. Inject Dynamic CSS for View-Only Restrictions (Viewer Role)
+    // 6. History Tab Access
+    const hasHistoryAccess = (perms.historyAccess === 'Yes') ||
+      (perms.historyAccess === undefined && (perms.role || '').toLowerCase() === 'admin');
+    const navHistory = document.getElementById('nav-history'); // Verify ID in your bottom nav
+    if (navHistory) {
+      navHistory.style.display = hasHistoryAccess ? 'flex' : 'none';
+    }
+    const screenHistory = document.getElementById('screen-history'); // Verify screen ID
+    if (!hasHistoryAccess && screenHistory && screenHistory.classList.contains('active')) {
+      switchScreen('view');
+    }
+
+    // 7. Inject Dynamic CSS for View-Only Restrictions (Viewer Role)
     let styleEl = document.getElementById('rbac-dynamic-styles');
     if (!styleEl) {
       styleEl = document.createElement('style');
@@ -1666,6 +1678,12 @@
       // Hide Edit Customer Name pencil icon
       cssRules += `
         div[onclick="openEditCustomerModal()"] { display: none !important; }
+      `;
+    }
+    if (!hasHistoryAccess) {
+      // Hide the Ledger card's clock/history shortcut icon (match your exact ID or onclick)
+      cssRules += `
+        #ledgerHistoryBtn, #ledgerCard [onclick*="History"], #ledgerCard [onclick*="history"], #ledgerCard [onclick*="Archive"], #ledgerCard [onclick*="archive"] { display: none !important; }
       `;
     }
     styleEl.innerHTML = cssRules;
