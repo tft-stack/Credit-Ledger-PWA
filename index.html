@@ -355,6 +355,18 @@
         </button>
       </div>
 
+      <!-- TOTAL PENDING CARD -->
+      <div style="margin-bottom: 12px;">
+        <div style="background: var(--pill-bg); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+          <div style="color: var(--text-muted); font-size: 13px; font-weight: bold; text-transform: uppercase;">Total Pending</div>
+          <div style="text-align: right;">
+            <div id="dashboardTotalBalance" style="font-size: 24px; font-weight: bold; color: #d32f2f; line-height: 1;"><span class="privacy-blur">₹0</span></div>
+            <div id="dashboardCustomerCount" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">0 Customers</div>
+            <div id="dashboardTransactionCount" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">0 Active Transactions</div>
+          </div>
+        </div>
+      </div>
+
       <!-- COMPACT 3-TAB SWITCHER -->
       <div style="display: flex; gap: 6px; background: var(--pill-bg); padding: 4px; border-radius: 10px; margin-bottom: 12px; border: 1px solid var(--border-light);">
         <button id="dashTabBtn-daily" onclick="switchDashboardTab('daily')" style="flex: 1; padding: 8px 4px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: #007bff; color: #fff; transition: 0.2s;">📊 Daily</button>
@@ -542,19 +554,6 @@
       
       <div style="display: flex; justify-content: space-between; align-items: center; padding: 0 16px;">
         <h2 style="margin:0;">Credit Customers</h2>
-      </div>
-
-      <!-- RELOCATED: Total Pending Card -->
-      <div style="padding: 0 16px; margin-top: 16px;">
-        <div style="background: var(--pill-bg); padding: 16px 20px; border-radius: 8px; border: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
-          <div style="color: var(--text-muted); font-size: 13px; font-weight: bold; text-transform: uppercase;">Total Pending</div>
-          <div style="text-align: right;">
-            <div id="dashboardTotalBalance" style="font-size: 24px; font-weight: bold; color: #d32f2f; line-height: 1;"><span class="privacy-blur">₹0</span></div>
-            <div id="dashboardCustomerCount" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">0 Customers</div>
-            <!-- NEW: Active Transactions Count -->
-            <div id="dashboardTransactionCount" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">0 Active Transactions</div>
-          </div>
-        </div>
       </div>
       
       <div class="alphabet-filter" id="alphabetFilter" style="margin-top: 16px; border-bottom: none;"></div>
@@ -2555,11 +2554,12 @@
     if (sortIconName) sortIconName.innerText = dashboardSortCol === 'name' ? (dashboardSortDir === 'asc' ? '▲' : '▼') : '';
     if (sortIconAmt) sortIconAmt.innerText = dashboardSortCol === 'amount' ? (dashboardSortDir === 'asc' ? '▲' : '▼') : '';
 
+    const allActiveCustomers = currentDashboardData.filter(cust => cust.balance !== 0);
     let totalOutstanding = 0;
-    filtered.forEach(c => totalOutstanding += c.balance);
+    allActiveCustomers.forEach(c => totalOutstanding += c.balance);
 
     if (totalElem) totalElem.innerHTML = `<span class="${blurClass}">₹${totalOutstanding.toLocaleString('en-IN')}</span>`;
-    if (countElem) countElem.innerText = `${filtered.length} Unique Customers`;
+    if (countElem) countElem.innerText = `${allActiveCustomers.length} Unique Customers`;
     
     if (txCountElem) txCountElem.innerText = `${activeTxCount} Active Transactions`;
 
