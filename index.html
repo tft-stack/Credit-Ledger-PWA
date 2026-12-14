@@ -1641,11 +1641,11 @@
     // 6. History Tab Access
     const hasHistoryAccess = (perms.historyAccess === 'Yes') ||
       (perms.historyAccess === undefined && (perms.role || '').toLowerCase() === 'admin');
-    const navHistory = document.getElementById('nav-history'); // Verify ID in your bottom nav
+    const navHistory = document.getElementById('nav-archive');
     if (navHistory) {
       navHistory.style.display = hasHistoryAccess ? 'flex' : 'none';
     }
-    const screenHistory = document.getElementById('screen-history'); // Verify screen ID
+    const screenHistory = document.getElementById('screen-archive');
     if (!hasHistoryAccess && screenHistory && screenHistory.classList.contains('active')) {
       switchScreen('view');
     }
