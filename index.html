@@ -3889,6 +3889,7 @@
       notes = notes ? "B/F - " + notes : "B/F"; 
     }
 
+    const effectiveDetailDate = isBF ? 'B/F' : date;
     let updatedDetails = [];
     const detailRows = document.getElementById('editDetailsContainer').querySelectorAll('.detail-row');
     if (detailRows.length > 0) {
@@ -3896,10 +3897,9 @@
         const fruit = row.querySelector('.detail-fruit').value.trim();
         const qty = parseFloat(row.querySelector('.detail-qty').value) || 0;
         const price = parseFloat(row.querySelector('.detail-price').value) || 0;
-        const itemDate = row.querySelector('.detail-date').value;
         const total = qty * price;
         if (fruit || total > 0) {
-          updatedDetails.push({ fruit: fruit, qty: qty, price: price, date: itemDate, total: total });
+          updatedDetails.push({ fruit: fruit, qty: qty, price: price, date: effectiveDetailDate, total: total });
         }
       });
     }
