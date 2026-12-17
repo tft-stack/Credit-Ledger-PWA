@@ -6079,13 +6079,15 @@
     const previewBox = document.getElementById('bulkConsolidationPreview');
     const previewList = document.getElementById('bulkPreviewList');
     
-    if (mode === 'items' && Object.keys(previewMap).length > 0) {
+    const previewCustomers = Object.keys(previewMap);
+    if (mode === 'items' && previewCustomers.length > 0) {
+       previewCustomers.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base', numeric: true }));
        previewBox.style.display = 'block';
        let html = '';
        let sno = 1;
-       for (let c in previewMap) {
+       previewCustomers.forEach(c => {
           html += `<div>${sno++}. <strong>${c}</strong> (${previewMap[c].count} items) ➔ ₹${previewMap[c].total.toLocaleString('en-IN')}</div>`;
-       }
+       });
        previewList.innerHTML = html;
     } else {
        previewBox.style.display = 'none';
