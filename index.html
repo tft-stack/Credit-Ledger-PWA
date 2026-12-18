@@ -5318,6 +5318,9 @@
     const devDigits = { '०': '0', '१': '1', '२': '2', '३': '3', '४': '4', '५': '5', '६': '6', '७': '7', '८': '8', '९': '9' };
     let text = input.replace(/[०-९]/g, ch => devDigits[ch] || ch);
 
+    // Normalize spoken Hindi "number / no." tokens so parseSingleTranscript handles them like English "no"
+    text = text.replace(/(^|\s)(नंबर|नम्बर|नं\.?|न\.|नो)(?=\s*\d|\s|$)/g, '$1no ');
+
     // 2. Direct Devanagari English & Hindi number words -> numeric digits
     const spokenNumbersDev = {
       'जीरो': '0', 'ज़ीरो': '0', 'शून्य': '0',
@@ -5713,11 +5716,19 @@
 
       let bestMatch = '';
       let lowestScore = 999;
+      const rawNums = extractNameNumbers(rawName);
       custList.forEach(c => {
+        if (rawNums && extractNameNumbers(c) !== rawNums) return;
+
         let cleanCust = c.toLowerCase().replace(/\s+/g, '');
         let rawDist = getEditDistance(lowerClean, cleanCust);
-        let skelDist = getEditDistance(rawSkel, phoneticSkeleton(c));
-        let score = Math.min(rawDist, skelDist + 0.5);
+        let cSkel = phoneticSkeleton(c);
+        let skelDist = (rawSkel.length >= 3 && cSkel.length >= 3)
+          ? getEditDistance(rawSkel, cSkel)
+          : 99;
+        let maxSkelAllowed = Math.max(rawSkel.length, cSkel.length) <= 6 ? 1 : 2;
+        let effectiveSkelScore = (skelDist <= maxSkelAllowed) ? (skelDist + 0.5) : 999;
+        let score = Math.min(rawDist, effectiveSkelScore);
         if (score < lowestScore) {
           lowestScore = score;
           bestMatch = c;
@@ -5825,15 +5836,16 @@
             let matchedTrailingNumber = false;
 
             if (baseName !== '') {
-              let possibleCusts = custList.filter(c => {
+            let possibleCusts = custList.filter(c => {
                 let cleanC = c.toLowerCase().trim();
                 if (!/\d+$/.test(cleanC)) return false;
 
-                let cleanCNoSpaces = cleanC.replace(/\s+/g, '');
+                let cleanCNorm = cleanC.replace(/\b(number|no\.?|num)\b\s*(?=\d)/gi, 'n ').replace(/\s+/g, ' ');
+                let cleanCNoSpaces = cleanCNorm.replace(/\s+/g, '');
                 let cleanBase = baseName.toLowerCase().replace(/\s+/g, '');
                 if (cleanCNoSpaces.startsWith(cleanBase)) return true;
 
-                let cText = cleanC.replace(/[^a-z]/g, '');
+                let cText = cleanCNorm.replace(/[^a-z]/g, '');
                 let baseText = baseName.toLowerCase().replace(/[^a-z]/g, '');
                 return cText.startsWith(baseText) || getEditDistance(cText, baseText) <= 2;
               });
