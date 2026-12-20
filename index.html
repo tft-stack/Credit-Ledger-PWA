@@ -3088,6 +3088,7 @@
         const parsed = JSON.parse(raw);
         parsed.customers = [...allCustomers].sort();
         if (window.allFruits) parsed.fruits = [...window.allFruits].sort();
+        if (window.fruitAliasMap) parsed.fruitAliasMap = window.fruitAliasMap;
         localStorage.setItem('ledgerInitData', JSON.stringify(parsed));
       }
     } catch (e) {
@@ -5485,18 +5486,11 @@
   // =====================================================================
   // --- PHASE 1: VOICE DICTATION & SMART ALIAS ENGINE (SILENT hi-IN) ---
   // =====================================================================
-  // Hydrate master fruit aliases from last server sync (defaults only as pre-sync fallback)
-  window.fruitAliasMap = JSON.parse(localStorage.getItem('masterFruitAliasMap') || 'null') || Object.assign({}, DEFAULT_FRUIT_ALIASES);
+  // Hydrate master fruit aliases from last server sync (populated by Master_Fruits via getInitialData)
+  window.fruitAliasMap = JSON.parse(localStorage.getItem('masterFruitAliasMap') || 'null') || {};
 
   function learnFruitAlias(spokenWord, finalCode) {
-    if (!spokenWord || !finalCode) return;
-    const cleanSpoken = spokenWord.toLowerCase().trim();
-    const cleanFinal = finalCode.trim();
-    if (cleanSpoken === cleanFinal.toLowerCase() || cleanSpoken.length < 2) return;
-
-    window.fruitAliasMap[cleanSpoken] = cleanFinal;
-    localStorage.setItem('learnedFruitAliases', JSON.stringify(window.fruitAliasMap));
-    showToast(`Learned voice shortcut: "${spokenWord}" ➔ ${cleanFinal}`, "success");
+    // Disabled: Voice aliases are managed centrally by Admin in Master_Fruits.
   }
 
   // Transliterates Devanagari (hi-IN output) to phonetic Latin & normalizes spoken English/Hindi numbers
