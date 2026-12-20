@@ -1706,6 +1706,12 @@
       window.fruitAliasMap = data.fruitAliasMap;
       localStorage.setItem('masterFruitAliasMap', JSON.stringify(data.fruitAliasMap));
     }
+
+    if (data.allFruitAliasMap && typeof data.allFruitAliasMap === 'object') {
+      window.allFruitAliasMap = data.allFruitAliasMap;
+      localStorage.setItem('masterAllFruitAliasMap', JSON.stringify(data.allFruitAliasMap));
+    }
+    
   }
 
   function applyRolePermissions(perms) {
@@ -3089,6 +3095,7 @@
         parsed.customers = [...allCustomers].sort();
         if (window.allFruits) parsed.fruits = [...window.allFruits].sort();
         if (window.fruitAliasMap) parsed.fruitAliasMap = window.fruitAliasMap;
+        if (window.allFruitAliasMap) parsed.allFruitAliasMap = window.allFruitAliasMap;
         localStorage.setItem('ledgerInitData', JSON.stringify(parsed));
       }
     } catch (e) {
@@ -4076,7 +4083,7 @@
     // STRICT FRUIT SAVE GATE (Edit Purchase)
     const invalidEditFruits = [];
     updatedDetails.forEach((d, idx) => {
-      const resolved = resolveStrictFruitName(d.fruit);
+      const resolved = resolveStrictFruitName(d.fruit, true);
       if (resolved) {
         d.fruit = resolved;
         const rowEl = detailRows[idx];
@@ -5069,13 +5076,21 @@
        return;
     }
 
-    // Check alias auto-match before showing red warning
-    const resolvedAlias = resolveStrictFruitName(inputStr);
+    // Check alias auto-match (and allow Inactive seasonal fruits inside Edit modal)
+    const isEditCtx = !!row.closest('#editDetailsContainer');
+    const resolvedAlias = resolveStrictFruitName(inputStr, isEditCtx);
     if (resolvedAlias) {
-      warningBox.style.background = '#e8f5e9';
-      warningBox.style.color = '#2e7d32';
-      warningBox.style.display = 'block';
-      warningBox.innerHTML = `Matches approved fruit: <span class="suggestion-chip" style="font-size: 11px; padding: 3px 8px; background: #c8e6c9; color: #1b5e20; border-radius: 12px; cursor: pointer; font-weight: bold;" onclick="selectFruitSuggestion(this, '${resolvedAlias}')">${resolvedAlias}</span>`;
+      if (isEditCtx && resolvedAlias.toLowerCase() === lowerInput) {
+        warningBox.style.background = '#fff3cd';
+        warningBox.style.color = '#856404';
+        warningBox.style.display = 'block';
+        warningBox.innerHTML = `<strong>Seasonal (Inactive):</strong> "${resolvedAlias}" is allowed while editing this past bill.`;
+      } else {
+        warningBox.style.background = '#e8f5e9';
+        warningBox.style.color = '#2e7d32';
+        warningBox.style.display = 'block';
+        warningBox.innerHTML = `Matches approved fruit: <span class="suggestion-chip" style="font-size: 11px; padding: 3px 8px; background: #c8e6c9; color: #1b5e20; border-radius: 12px; cursor: pointer; font-weight: bold;" onclick="selectFruitSuggestion(this, '${resolvedAlias}')">${resolvedAlias}</span>`;
+      }
       return;
     }
 
@@ -5488,6 +5503,7 @@
   // =====================================================================
   // Hydrate master fruit aliases from last server sync (populated by Master_Fruits via getInitialData)
   window.fruitAliasMap = JSON.parse(localStorage.getItem('masterFruitAliasMap') || 'null') || {};
+  window.allFruitAliasMap = JSON.parse(localStorage.getItem('masterAllFruitAliasMap') || 'null') || Object.assign({}, window.fruitAliasMap);
 
   function learnFruitAlias(spokenWord, finalCode) {
     // Disabled: Voice aliases are managed centrally by Admin in Master_Fruits.
@@ -6928,7 +6944,7 @@
   // =====================================================================
   // --- STRICT FRUIT AUTO-SNAP & SAVE-GATE ENGINE ---
   // =====================================================================
-  function resolveStrictFruitName(rawInput) {
+  function resolveStrictFruitName(rawInput, allowInactive = false) {
     const trimmed = (rawInput || '').toString().trim();
     if (!trimmed) return null;
     const lower = trimmed.toLowerCase();
@@ -6943,12 +6959,19 @@
       const matchApproved = approvedList.find(f => f.toLowerCase() === target.toLowerCase());
       if (matchApproved) return matchApproved;
     }
+
+    if (allowInactive) {
+      const allMap = window.allFruitAliasMap || {};
+      if (allMap[lower]) return allMap[lower];
+    }
+
     return null;
   }
 
   function snapInlineFruitInput(inputEl) {
     if (!inputEl) return;
-    const resolved = resolveStrictFruitName(inputEl.value);
+    const isEditCtx = !!inputEl.closest('#editDetailsContainer');
+    const resolved = resolveStrictFruitName(inputEl.value, isEditCtx);
     if (resolved && inputEl.value.trim() !== resolved) {
       inputEl.value = resolved;
       syncInlineData(inputEl);
@@ -7066,7 +7089,7 @@
       const res = await apiGet('getMasterFruits');
       if (res && res.status === 'success') {
         adminMasterFruits = res.items || [];
-        applyMasterFruitsToApp(res.activeFruits, res.aliasMap);
+        applyMasterFruitsToApp(res.activeFruits, res.aliasMap, res.allAliasMap);
         renderAdminFruitsList();
       } else {
         showToast(res.error || "Failed to load Master Fruits.", "error");
@@ -7078,7 +7101,7 @@
     }
   }
 
-  function applyMasterFruitsToApp(activeFruits, aliasMap) {
+  function applyMasterFruitsToApp(activeFruits, aliasMap, allAliasMap) {
     if (Array.isArray(activeFruits)) {
       window.allFruits = activeFruits;
       localStorage.setItem('allFruits', JSON.stringify(activeFruits));
@@ -7087,6 +7110,10 @@
     if (aliasMap && typeof aliasMap === 'object') {
       window.fruitAliasMap = aliasMap;
       localStorage.setItem('masterFruitAliasMap', JSON.stringify(aliasMap));
+    }
+    if (allAliasMap && typeof allAliasMap === 'object') {
+      window.allFruitAliasMap = allAliasMap;
+      localStorage.setItem('masterAllFruitAliasMap', JSON.stringify(allAliasMap));
     }
     if (typeof syncLocalInitDataCache === 'function') syncLocalInitDataCache();
   }
@@ -7213,7 +7240,7 @@
       if (res && res.status === 'success') {
         closeAdminFruitModal();
         adminMasterFruits = res.items || [];
-        applyMasterFruitsToApp(res.activeFruits, res.aliasMap);
+        applyMasterFruitsToApp(res.activeFruits, res.aliasMap, res.allAliasMap);
         renderAdminFruitsList();
 
         if (res.renamedRows > 0) {
@@ -7250,7 +7277,7 @@
       const res = await apiPost('deleteMasterFruit', { fruitName });
       if (res && res.status === 'success') {
         adminMasterFruits = res.items || [];
-        applyMasterFruitsToApp(res.activeFruits, res.aliasMap);
+        applyMasterFruitsToApp(res.activeFruits, res.aliasMap, res.allAliasMap);
         renderAdminFruitsList();
         showToast(`Deleted "${fruitName}"`, "success");
       } else {
