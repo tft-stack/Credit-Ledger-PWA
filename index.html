@@ -325,7 +325,10 @@
         <button class="btn btn-outline-red btn-sm" style="width: 100%; padding: 8px; font-size: 13px;" onclick="logout()">🚪 Sign Out</button>
       </div>
     </div>
-    <div id="themeToggleBtn" onclick="toggleTheme()" style="font-size: 24px; cursor: pointer; user-select: none; transition: transform 0.2s;">🌙</div>
+    <div style="display: flex; align-items: center; gap: 14px;">
+      <div id="adminGearBtn" onclick="navToAdmin()" style="display: none; font-size: 22px; cursor: pointer; user-select: none; transition: transform 0.2s;" title="Admin Panel">⚙️</div>
+      <div id="themeToggleBtn" onclick="toggleTheme()" style="font-size: 24px; cursor: pointer; user-select: none; transition: transform 0.2s;">🌙</div>
+    </div>
   </div>
 
   <div id="offlineBanner" class="no-print" style="display: none; background: #fff3cd; color: #856404; border-bottom: 1px solid #ffeeba; padding: 6px 12px; font-size: 12px; font-weight: bold; text-align: center;">
@@ -1043,6 +1046,39 @@
       </button>
     </div>
   </div>
+
+  <!-- ==================== SCREEN 5: ADMIN PANEL ==================== -->
+  <div id="screen-admin" class="screen">
+    <div class="sticky-header" style="margin-bottom: 12px; padding: 14px 16px 12px 16px; border-bottom: 1px solid var(--border-light); top: 0; text-align: left;">
+      <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+        <div>
+          <h2 style="margin: 0;">⚙️ Admin Panel</h2>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Master Fruits & Voice Aliases</div>
+        </div>
+        <button class="btn btn-blue btn-sm" style="flex: none; padding: 8px 14px; border-radius: 8px; font-size: 13px;" onclick="openAdminFruitModal()">+ Add Fruit</button>
+      </div>
+
+      <div style="margin-top: 12px;">
+        <input type="text" id="adminFruitSearch" placeholder="🔍 Filter fruits or aliases..." oninput="renderAdminFruitsList()" style="margin-bottom: 8px; padding: 10px 12px; font-size: 14px;">
+        <div style="display: flex; gap: 6px;">
+          <button class="alpha-pill active" id="adminFilter-all" onclick="setAdminFruitFilter('all', this)">All</button>
+          <button class="alpha-pill" id="adminFilter-active" onclick="setAdminFruitFilter('active', this)">Active</button>
+          <button class="alpha-pill" id="adminFilter-inactive" onclick="setAdminFruitFilter('inactive', this)">Inactive</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="adminFruitsListContainer" style="padding-bottom: 80px;"></div>
+
+    <div class="fab-container no-print">
+      <button class="fab-action" onclick="switchScreen('view')" title="Back to Ledger">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="19" y1="12" x2="5" y2="12"></line>
+          <polyline points="12 19 5 12 12 5"></polyline>
+        </svg>
+      </button>
+    </div>
+  </div>
   
   <!-- ==================== EDIT CUSTOMER PROFILE MODAL ==================== -->
   <div id="editCustomerModal" class="modal-overlay">
@@ -1224,6 +1260,72 @@
       <div id="bulkSkipList" style="font-size: 13px; color: var(--text-main); margin-bottom: 12px; line-height: 1.6; text-align: left; background: var(--bg-color); border: 1px solid var(--border-color); border-left: 4px solid #ff9800; padding: 10px 12px; border-radius: 8px; max-height: 150px; overflow-y: auto;"></div>
       <p style="font-size: 11px; color: var(--text-light); margin: 0 0 16px 0;">To modify items, edit from the customer's Ledger.</p>
       <button class="btn btn-blue btn-sm" style="width: 100%; border-radius: 8px;" onclick="closeBulkSkipModal()">OK</button>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN ADD/EDIT FRUIT MODAL ==================== -->
+  <div id="adminFruitModal" class="modal-overlay" style="z-index: 3750;">
+    <div class="card" style="width: 100%; max-width: 380px; max-height: 88vh; overflow-y: auto; padding: 20px 16px;">
+      <h3 id="adminFruitModalTitle" style="margin-bottom: 14px;">Add Fruit</h3>
+      <input type="hidden" id="adminFruitOriginalName">
+
+      <label>Fruit Name (Saved to Sheet)</label>
+      <input type="text" id="adminFruitNameInput" autocomplete="off" placeholder="e.g., AMD, Anar, Chikoo" oninput="toggleAdminRenameOption()">
+
+      <label>Voice / Typing Aliases (Comma Separated)</label>
+      <input type="text" id="adminFruitAliasesInput" autocomplete="off" placeholder="e.g., amrood, amrud, guava">
+      <div style="font-size: 11px; color: var(--text-light); margin-top: -8px; margin-bottom: 14px;">
+        Spoken or typed aliases auto-snap to the Fruit Name above.
+      </div>
+
+      <label>Status</label>
+      <div style="display: flex; gap: 8px; margin-bottom: 14px;">
+        <button type="button" id="adminStatusActiveBtn" class="btn btn-green btn-sm" onclick="setAdminFruitStatus('Active')">Active</button>
+        <button type="button" id="adminStatusInactiveBtn" class="btn btn-outline-red btn-sm" onclick="setAdminFruitStatus('Inactive')">Inactive</button>
+      </div>
+      <input type="hidden" id="adminFruitStatusInput" value="Active">
+
+      <!-- Revealed automatically when renaming an existing fruit -->
+      <div id="adminRenameExistingWrap" style="display: none; background: var(--bg-color); border: 1px solid var(--border-color); border-left: 4px solid #007bff; border-radius: 8px; padding: 10px 12px; margin-bottom: 16px;">
+        <label style="display: flex; align-items: flex-start; gap: 8px; margin: 0; text-transform: none; font-size: 13px; color: var(--text-main); cursor: pointer;">
+          <input type="checkbox" id="adminRenameExistingCheck" style="width: 18px; height: 18px; margin: 1px 0 0 0; flex-shrink: 0;">
+          <span>Also rename existing rows in <strong>Details FY</strong> sheets</span>
+        </label>
+        <div id="adminRenameHint" style="font-size: 11px; color: var(--text-muted); margin-top: 6px; padding-left: 26px;"></div>
+      </div>
+
+      <div class="btn-group">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAdminFruitModal()">Cancel</button>
+        <button type="button" class="btn btn-blue btn-sm" onclick="submitAdminFruit()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN DELETE FRUIT MODAL ==================== -->
+  <div id="adminDeleteFruitModal" class="modal-overlay" style="z-index: 3800;">
+    <div class="card" style="width: 100%; max-width: 340px; text-align: center; padding: 20px 16px;">
+      <div style="font-size: 36px; margin-bottom: 6px;">🗑️</div>
+      <h3 style="margin-bottom: 8px;">Delete Fruit?</h3>
+      <p id="adminDeleteFruitText" style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;"></p>
+      <p style="font-size: 11px; color: var(--text-light); margin-bottom: 18px;">Tip: For seasonal fruits, mark as <strong>Inactive</strong> instead so past edits remain smooth.</p>
+      <input type="hidden" id="adminDeleteFruitTarget">
+      <div class="btn-group">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAdminDeleteModal()">Cancel</button>
+        <button type="button" class="btn btn-red btn-sm" onclick="confirmDeleteAdminFruit()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== INVALID FRUIT SAVE-GATE MODAL ==================== -->
+  <div id="invalidFruitModal" class="modal-overlay" style="z-index: 3720;">
+    <div class="card" style="width: 100%; max-width: 360px; max-height: 85vh; overflow-y: auto; padding: 20px 16px;">
+      <div style="text-align: center; font-size: 36px; margin-bottom: 6px;">🚫</div>
+      <h3 style="text-align: center; margin-bottom: 6px; color: #d32f2f;">Unapproved Fruit Name</h3>
+      <p style="text-align: center; font-size: 12px; color: var(--text-muted); margin-top: 0; margin-bottom: 14px;">
+        Only Admin-approved fruits can be saved. Pick a valid fruit below to replace each item:
+      </p>
+      <div id="invalidFruitList" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;"></div>
+      <button type="button" class="btn btn-outline btn-sm" style="width: 100%;" onclick="closeInvalidFruitModal()">Cancel &amp; Edit Manually</button>
     </div>
   </div>
 
@@ -1595,9 +1697,14 @@
     });
     if (currentSelection === 'ALL') allOpt.selected = true;
 
-    if (data.fruits && data.fruits.length > 0) {
+    if (Array.isArray(data.fruits)) {
       window.allFruits = data.fruits;
       localStorage.setItem('allFruits', JSON.stringify(data.fruits));
+      if (typeof ensureFruitDatalist === 'function') ensureFruitDatalist();
+    }
+    if (data.fruitAliasMap && typeof data.fruitAliasMap === 'object') {
+      window.fruitAliasMap = data.fruitAliasMap;
+      localStorage.setItem('masterFruitAliasMap', JSON.stringify(data.fruitAliasMap));
     }
   }
 
@@ -1607,6 +1714,17 @@
     // 1. Update Profile Popup Role Badge
     const roleBadge = document.getElementById('profileRoleBadge');
     if (roleBadge) roleBadge.innerText = `Role: ${perms.role}`;
+
+    // 1B. Admin Panel Gear Icon (Admin Role Only)
+    const adminGear = document.getElementById('adminGearBtn');
+    const isAdminUser = ((perms.role || '').toLowerCase() === 'admin');
+    if (adminGear) {
+      adminGear.style.display = isAdminUser ? 'block' : 'none';
+    }
+    const screenAdmin = document.getElementById('screen-admin');
+    if (!isAdminUser && screenAdmin && screenAdmin.classList.contains('active')) {
+      switchScreen('view');
+    }
 
     // 2. Dashboard Access (Hidden for Employees & Viewers)
     const navDash = document.getElementById('nav-dashboard');
@@ -1740,24 +1858,26 @@
 
   function switchScreen(screen) {
     document.getElementById('screen-dashboard').classList.remove('active');
-    document.getElementById('screen-customers').classList.remove('active'); 
+    document.getElementById('screen-customers').classList.remove('active');
     document.getElementById('screen-view').classList.remove('active');
     document.getElementById('screen-enter').classList.remove('active');
     if (document.getElementById('screen-settle')) document.getElementById('screen-settle').classList.remove('active');
-    if (document.getElementById('screen-archive')) document.getElementById('screen-archive').classList.remove('active'); 
-    
-    document.getElementById('screen-' + screen).classList.add('active');
-    
+    if (document.getElementById('screen-archive')) document.getElementById('screen-archive').classList.remove('active');
+    if (document.getElementById('screen-admin')) document.getElementById('screen-admin').classList.remove('active');
+
+    const targetScreen = document.getElementById('screen-' + screen);
+    if (targetScreen) targetScreen.classList.add('active');
+
     document.getElementById('nav-dashboard').classList.remove('active');
-    document.getElementById('nav-customers').classList.remove('active'); 
+    document.getElementById('nav-customers').classList.remove('active');
     document.getElementById('nav-view').classList.remove('active');
     document.getElementById('nav-enter').classList.remove('active');
     if (document.getElementById('nav-settle')) document.getElementById('nav-settle').classList.remove('active');
-    if (document.getElementById('nav-archive')) document.getElementById('nav-archive').classList.remove('active'); 
-    
-    document.getElementById('nav-' + screen).classList.add('active');
+    if (document.getElementById('nav-archive')) document.getElementById('nav-archive').classList.remove('active');
 
-    // Reset scroll position instantly to the top of the screen on every navigation
+    const targetNav = document.getElementById('nav-' + screen);
+    if (targetNav) targetNav.classList.add('active');
+
     window.scrollTo(0, 0);
   }
 
@@ -3028,8 +3148,44 @@
         }
       });
     }
-
+    
     learnNewFruits(detailsArray);
+
+    // STRICT FRUIT SAVE GATE (Single Add)
+    const invalidAddFruits = [];
+    detailsArray.forEach((d, idx) => {
+      const resolved = resolveStrictFruitName(d.fruit);
+      if (resolved) {
+        d.fruit = resolved;
+        const rowEl = detailRows[idx];
+        if (rowEl) {
+          rowEl.querySelector('.detail-fruit').value = resolved;
+          rowEl.querySelector('.inline-edit-fruit').value = resolved;
+          rowEl.querySelector('.disp-fruit').innerText = resolved;
+        }
+      } else {
+        invalidAddFruits.push(d.fruit || '(Blank Fruit)');
+      }
+    });
+    if (invalidAddFruits.length > 0) {
+      openInvalidFruitModal(
+        invalidAddFruits,
+        (bad, chosen) => {
+          document.getElementById('detailsContainer').querySelectorAll('.detail-row').forEach(r => {
+            const cur = r.querySelector('.detail-fruit').value.trim() || '(Blank Fruit)';
+            if (cur.toLowerCase() === bad.toLowerCase()) {
+              r.querySelector('.detail-fruit').value = chosen;
+              r.querySelector('.inline-edit-fruit').value = chosen;
+              r.querySelector('.disp-fruit').innerText = chosen;
+            }
+          });
+          saveEntryDraft();
+        },
+        () => submitEntry(forceDuplicate, confirmNewCustomer)
+      );
+      return;
+    }
+    
     showLoading(); 
 
     if (!allCustomers.includes(name)) {
@@ -3068,6 +3224,13 @@
           },
           (allowNew) => submitEntry(forceDuplicate, allowNew)
         );
+        return;
+      }
+
+      if (result && result.status === 'invalid_fruit_error') {
+        hideLoading();
+        if (Array.isArray(result.validFruits)) applyMasterFruitsToApp(result.validFruits, null);
+        showToast("Blocked unapproved fruit(s): " + (result.invalidFruits || []).join(', '), "error");
         return;
       }
 
@@ -3764,7 +3927,7 @@
       <div class="edit-mode" style="${startInEditMode ? 'display: block;' : 'display: none;'} background: var(--pill-bg); padding: 10px; border-radius: 8px; border: 1px dashed var(--border-color); margin-top: 4px;">
         <div style="display: grid; grid-template-columns: 0.8fr 2fr 1.2fr; gap: 6px; margin-bottom: 6px;">
           <input type="number" inputmode="decimal" class="inline-edit-qty" value="${qty}" placeholder="Qty" style="margin:0; padding:8px; font-size:13px; border-radius: 4px; border: 1px solid var(--border-color);" oninput="syncInlineData(this)" onkeydown="if(event.key==='Enter') { event.preventDefault(); this.closest('.detail-row').querySelector('.inline-edit-fruit').focus(); }">
-          <input type="text" class="inline-edit-fruit" value="${fruit}" placeholder="Fruit" style="margin:0; padding:8px; font-size:13px; border-radius: 4px; border: 1px solid var(--border-color);" oninput="syncInlineData(this)" onfocus="checkFruitSimilarity(this)" onkeydown="if(event.key==='Enter') { event.preventDefault(); this.closest('.detail-row').querySelector('.inline-edit-price').focus(); }">
+          <input type="text" class="inline-edit-fruit" list="fruitList" value="${fruit}" placeholder="Fruit" style="margin:0; padding:8px; font-size:13px; border-radius: 4px; border: 1px solid var(--border-color);" oninput="syncInlineData(this)" onfocus="ensureFruitDatalist(); checkFruitSimilarity(this);" onblur="snapInlineFruitInput(this)" onkeydown="if(event.key==='Enter') { event.preventDefault(); this.closest('.detail-row').querySelector('.inline-edit-price').focus(); }">
           <input type="number" inputmode="decimal" class="inline-edit-price" value="${price}" placeholder="Price" style="margin:0; padding:8px; font-size:13px; border-radius: 4px; border: 1px solid var(--border-color);" oninput="syncInlineData(this)" onkeydown="if(event.key==='Enter') { event.preventDefault(); saveAndAddNewRow(this, '${context}'); }">
         </div>
         
@@ -3908,6 +4071,42 @@
     }
 
     learnNewFruits(updatedDetails);
+
+    // STRICT FRUIT SAVE GATE (Edit Purchase)
+    const invalidEditFruits = [];
+    updatedDetails.forEach((d, idx) => {
+      const resolved = resolveStrictFruitName(d.fruit);
+      if (resolved) {
+        d.fruit = resolved;
+        const rowEl = detailRows[idx];
+        if (rowEl) {
+          rowEl.querySelector('.detail-fruit').value = resolved;
+          rowEl.querySelector('.inline-edit-fruit').value = resolved;
+          rowEl.querySelector('.disp-fruit').innerText = resolved;
+        }
+      } else {
+        invalidEditFruits.push(d.fruit || '(Blank Fruit)');
+      }
+    });
+    if (invalidEditFruits.length > 0) {
+      openInvalidFruitModal(
+        invalidEditFruits,
+        (bad, chosen) => {
+          document.getElementById('editDetailsContainer').querySelectorAll('.detail-row').forEach(r => {
+            const cur = r.querySelector('.detail-fruit').value.trim() || '(Blank Fruit)';
+            if (cur.toLowerCase() === bad.toLowerCase()) {
+              r.querySelector('.detail-fruit').value = chosen;
+              r.querySelector('.inline-edit-fruit').value = chosen;
+              r.querySelector('.disp-fruit').innerText = chosen;
+            }
+          });
+          saveEditDraft();
+        },
+        () => saveEdit()
+      );
+      return;
+    }
+    
     document.getElementById('editModal').style.display = 'none';
     showLoading();
     try {
@@ -3916,6 +4115,14 @@
         oldAmount: oldAmount, amount: amount, date: date, notes: notes,
         details: updatedDetails 
       });
+
+      if (res && res.status === 'invalid_fruit_error') {
+        if (Array.isArray(res.validFruits)) applyMasterFruitsToApp(res.validFruits, null);
+        document.getElementById('editModal').style.display = 'flex';
+        showToast("Blocked unapproved fruit(s): " + (res.invalidFruits || []).join(', '), "error");
+        return;
+      }
+      
       if (res.status === 'success' || !res.error) {
         localStorage.removeItem(EDIT_DRAFT_KEY);
         showToast("Changes Saved Successfully!", "success");
@@ -4625,7 +4832,7 @@
            
            <input type="text" class="input-field bulk-fruit" list="fruitList" placeholder="Fruit" value="${fruit}" style="border: none; background: transparent; padding: 0; margin: 0; flex: 1.5; min-width: 0; border-radius: 0; outline: none; box-shadow: none; font-size: 13px; text-align: center; text-overflow: ellipsis; white-space: nowrap;" 
              oninput="validateNotebookInput(this, 'fruit');" 
-             onblur="validateNotebookInput(this, 'fruit'); saveBulkDraft();">
+             onblur="snapBulkFruitInput(this); validateNotebookInput(this, 'fruit'); saveBulkDraft();">
            
            <input type="number" inputmode="decimal" class="input-field bulk-price" placeholder="Price" value="${price}" style="border: 1px solid var(--border-light); background: var(--pill-bg); padding: 2px 0; margin: 0; flex: 1.1; min-width: 0; text-align: center; border-radius: 4px; outline: none; box-shadow: none; font-size: 13px;" 
              oninput="updateBulkTotal();" 
@@ -4861,18 +5068,28 @@
        return;
     }
 
+    // Check alias auto-match before showing red warning
+    const resolvedAlias = resolveStrictFruitName(inputStr);
+    if (resolvedAlias) {
+      warningBox.style.background = '#e8f5e9';
+      warningBox.style.color = '#2e7d32';
+      warningBox.style.display = 'block';
+      warningBox.innerHTML = `Matches approved fruit: <span class="suggestion-chip" style="font-size: 11px; padding: 3px 8px; background: #c8e6c9; color: #1b5e20; border-radius: 12px; cursor: pointer; font-weight: bold;" onclick="selectFruitSuggestion(this, '${resolvedAlias}')">${resolvedAlias}</span>`;
+      return;
+    }
+
     const similar = window.allFruits.filter(f => f.toLowerCase().includes(lowerInput));
     if (similar.length > 0) {
       warningBox.style.background = '#ffebee';
       warningBox.style.color = '#d32f2f';
       warningBox.style.display = 'block';
       let chipsHtml = similar.map(f => `<span class="suggestion-chip" style="font-size: 11px; padding: 4px 8px; margin-right: 4px; margin-top: 4px; display: inline-block; background: #ffcdd2; color: #b71c1c; border-radius: 12px; cursor: pointer; font-weight: bold;" onclick="selectFruitSuggestion(this, '${f}')">${f}</span>`).join('');
-      warningBox.innerHTML = `Similar names found:<br><div>${chipsHtml}</div>`;
+      warningBox.innerHTML = `Select an approved fruit:<br><div>${chipsHtml}</div>`;
     } else {
-      warningBox.style.background = '#e8f5e9';
-      warningBox.style.color = '#2e7d32';
+      warningBox.style.background = '#ffebee';
+      warningBox.style.color = '#c62828';
       warningBox.style.display = 'block';
-      warningBox.innerHTML = `<strong>New Fruit:</strong> "${inputStr}" does not exist and will be added.`;
+      warningBox.innerHTML = `<strong>Not allowed:</strong> "${inputStr}" is not in the Admin fruit list.`;
     }
   }
 
@@ -4896,14 +5113,7 @@
   }
 
   function learnNewFruits(detailsArray) {
-      let changed = false;
-      detailsArray.forEach(d => {
-          if (d.fruit && !window.allFruits.find(f => f.toLowerCase() === d.fruit.toLowerCase())) {
-              window.allFruits.push(d.fruit);
-              changed = true;
-          }
-      });
-      if (changed) localStorage.setItem('allFruits', JSON.stringify(window.allFruits));
+    // Disabled: Fruit list is strictly managed by Admin in Master_Fruits.
   }
 
   window.upiMap = {};
@@ -5275,29 +5485,8 @@
   // =====================================================================
   // --- PHASE 1: VOICE DICTATION & SMART ALIAS ENGINE (SILENT hi-IN) ---
   // =====================================================================
-  const DEFAULT_FRUIT_ALIASES = {
-    'chikoo': 'Chikoo', 'chiku': 'Chikoo', 'cheeku': 'Chikoo', 'cheekoo': 'Chikoo', 'chiko': 'Chikoo',
-    'amrood': 'AMD', 'amrud': 'AMD', 'amarud': 'AMD', 'amroodh': 'AMD', 'guava': 'AMD',
-    'tarbooz': 'TBZ', 'tarbuj': 'TBZ', 'tarbuz': 'TBZ', 'watermelon': 'TBZ',
-    'kharbooja': 'KBJ', 'kharbuja': 'KBJ', 'kharbuza': 'KBJ', 'muskmelon': 'KBJ',
-    'baer': 'Baer', 'ber': 'Baer', 'bair': 'Baer', 'bear': 'Baer', 'bare': 'Baer',
-    'angur': 'Grapes', 'angoor': 'Grapes', 'grapes': 'Grapes',
-    'sarda': 'Sarda', 'sharda': 'Sarda', 'sardha': 'Sarda',
-    'fit': 'Fit', 'feet': 'Fit', 'feat': 'Fit', 'phit': 'Fit',
-    'others': 'Others', 'other': 'Others', 'adarsh': 'Others', 'athar': 'Others', 'udhar': 'Others', 'adar': 'Others', 'adars': 'Others',
-    'sharifa': 'Sharifa', 'sitafal': 'Sharifa',
-    'anar': 'Anar', 'anaar': 'Anar', 'pomegranate': 'Anar',
-    'aam': 'Mango', 'mango': 'Mango',
-    'daab': 'Daab', 'dab': 'Daab', 'dub': 'Daab', 'nariyal paani': 'Daab', 'nariyal pani': 'Daab', 'narial pani': 'Daab', 'nariyal panee': 'Daab', 'nariyal paanee': 'Daab', 'tender coconut': 'Daab',
-    'nariyal': 'Coconut', 'narial': 'Coconut', 'coconut': 'Coconut'
-  };
-
-  window.fruitAliasMap = Object.assign(
-    {}, 
-    DEFAULT_FRUIT_ALIASES, 
-    JSON.parse(localStorage.getItem('learnedFruitAliases') || '{}')
-  );
-  Object.assign(window.fruitAliasMap, DEFAULT_FRUIT_ALIASES);
+  // Hydrate master fruit aliases from last server sync (defaults only as pre-sync fallback)
+  window.fruitAliasMap = JSON.parse(localStorage.getItem('masterFruitAliasMap') || 'null') || Object.assign({}, DEFAULT_FRUIT_ALIASES);
 
   function learnFruitAlias(spokenWord, finalCode) {
     if (!spokenWord || !finalCode) return;
@@ -6214,6 +6403,7 @@
     const rowEls = document.querySelectorAll('.bulk-row');
     
     const newCustomers = [];
+    const invalidBulkFruits = [];
     const similarMatchesMap = {};
     const seenInBatch = new Set();
     const internalBatchDups = [];
@@ -6245,11 +6435,17 @@
           const price = parseFloat(row.querySelector('.bulk-price').value) || 0;
           const total = qty * price;
 
-          if (total > 0 || fruit) {
-              const matched = (window.allFruits || []).find(f => f.toLowerCase() === fruit.toLowerCase());
-              fruit = matched || (fruit.charAt(0).toUpperCase() + fruit.slice(1));
+            if (total > 0 || fruit) {
+              const resolvedFruit = resolveStrictFruitName(fruit);
+              if (resolvedFruit) {
+                fruit = resolvedFruit;
+                row.querySelector('.bulk-fruit').value = resolvedFruit;
+                validateNotebookInput(row.querySelector('.bulk-fruit'), 'fruit');
+              } else {
+                invalidBulkFruits.push(fruit || '(Blank Fruit)');
+              }
 
-              validRowsMap[cust].amount += total; 
+              validRowsMap[cust].amount += total;
               validRowsMap[cust].details.push({ fruit: fruit, qty: qty, price: price, total: total, date: dateVal });
           }
       } else {
@@ -6269,6 +6465,26 @@
 
     if (validRows.length === 0) {
       showToast("No valid data to save.", "error");
+      return;
+    }
+
+    if (mode === 'items' && invalidBulkFruits.length > 0) {
+      openInvalidFruitModal(
+        invalidBulkFruits,
+        (bad, chosen) => {
+          document.querySelectorAll('.bulk-row').forEach(r => {
+            const fInp = r.querySelector('.bulk-fruit');
+            if (!fInp) return;
+            const cur = fInp.value.trim() || '(Blank Fruit)';
+            if (cur.toLowerCase() === bad.toLowerCase()) {
+              fInp.value = chosen;
+              validateNotebookInput(fInp, 'fruit');
+            }
+          });
+          saveBulkDraft();
+        },
+        () => submitBulkEntries(forceDuplicate, confirmNewCustomer)
+      );
       return;
     }
 
@@ -6336,7 +6552,14 @@
         return;
       }
 
-    if (res && res.status === 'success') {
+      if (res && res.status === 'invalid_fruit_error') {
+        hideLoading();
+        if (Array.isArray(res.validFruits)) applyMasterFruitsToApp(res.validFruits, null);
+        showToast("Blocked unapproved fruit(s): " + (res.invalidFruits || []).join(', '), "error");
+        return;
+      }
+
+      if (res && res.status === 'success') {
         localStorage.removeItem(BULK_DRAFT_KEY); 
         closeBulkModal();
         isDashboardStale = true;
@@ -6705,6 +6928,344 @@
       console.warn("Background snapshot sync skipped:", e);
     } finally {
       isSnapshotSyncing = false;
+    }
+  }
+
+  // =====================================================================
+  // --- STRICT FRUIT AUTO-SNAP & SAVE-GATE ENGINE ---
+  // =====================================================================
+  function resolveStrictFruitName(rawInput) {
+    const trimmed = (rawInput || '').toString().trim();
+    if (!trimmed) return null;
+    const lower = trimmed.toLowerCase();
+
+    const approvedList = Array.isArray(window.allFruits) ? window.allFruits : [];
+    const exact = approvedList.find(f => f.toLowerCase() === lower);
+    if (exact) return exact;
+
+    const aliasMap = window.fruitAliasMap || {};
+    if (aliasMap[lower]) {
+      const target = aliasMap[lower];
+      const matchApproved = approvedList.find(f => f.toLowerCase() === target.toLowerCase());
+      if (matchApproved) return matchApproved;
+    }
+    return null;
+  }
+
+  function snapInlineFruitInput(inputEl) {
+    if (!inputEl) return;
+    const resolved = resolveStrictFruitName(inputEl.value);
+    if (resolved && inputEl.value.trim() !== resolved) {
+      inputEl.value = resolved;
+      syncInlineData(inputEl);
+    }
+    checkFruitSimilarity(inputEl);
+  }
+
+  function snapBulkFruitInput(inputEl) {
+    if (!inputEl) return;
+    const resolved = resolveStrictFruitName(inputEl.value);
+    if (resolved && inputEl.value.trim() !== resolved) {
+      inputEl.value = resolved;
+    }
+  }
+
+  function getFruitSuggestions(rawTyped) {
+    const approved = Array.isArray(window.allFruits) ? window.allFruits : [];
+    const clean = (rawTyped || '').toLowerCase().trim();
+    if (!clean || clean === '(blank fruit)') return approved.slice(0, 4);
+
+    const scored = approved.map(f => {
+      const fl = f.toLowerCase();
+      let score = damerauLevenshtein(clean, fl);
+      if (fl.includes(clean) || clean.includes(fl)) score = Math.min(score, 0.5);
+      if (typeof fruitPhoneticSkeleton === 'function') {
+        const s1 = fruitPhoneticSkeleton(clean);
+        const s2 = fruitPhoneticSkeleton(fl);
+        if (s1.length >= 2 && s1 === s2) score = Math.min(score, 0.75);
+      }
+      return { name: f, score: score };
+    });
+
+    scored.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name));
+    return scored.slice(0, 3).map(x => x.name);
+  }
+
+  let invalidFruitModalState = { items: [], onReplace: null, onAllResolved: null };
+
+  function openInvalidFruitModal(invalidNames, onReplaceCallback, onAllResolvedCallback) {
+    const unique = Array.from(new Set(invalidNames));
+    invalidFruitModalState = {
+      items: unique,
+      onReplace: onReplaceCallback,
+      onAllResolved: onAllResolvedCallback
+    };
+    renderInvalidFruitModal();
+    document.getElementById('invalidFruitModal').style.display = 'flex';
+  }
+
+  function renderInvalidFruitModal() {
+    const container = document.getElementById('invalidFruitList');
+    container.innerHTML = '';
+    const approved = Array.isArray(window.allFruits) ? window.allFruits : [];
+
+    invalidFruitModalState.items.forEach((badFruit, idx) => {
+      const suggestions = getFruitSuggestions(badFruit);
+      const escapedBad = badFruit.replace(/'/g, "\\'");
+      const card = document.createElement('div');
+      card.style.cssText = 'background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 10px;';
+
+      const btnsHtml = suggestions.map(sugg => {
+        const escapedSugg = sugg.replace(/'/g, "\\'");
+        return `<button type="button" onclick="resolveInvalidFruit(${idx}, '${escapedBad}', '${escapedSugg}')" style="width: 100%; text-align: left; background: #e3f2fd; color: #0d47a1; border: 1px solid #90caf9; border-radius: 6px; padding: 8px 10px; font-size: 13px; font-weight: bold; cursor: pointer; margin-top: 6px;">✔ Use "${sugg}"</button>`;
+      }).join('');
+
+      const optionsHtml = approved.map(f => `<option value="${f}">${f}</option>`).join('');
+
+      card.innerHTML = `
+        <div style="font-size: 12px; color: var(--text-muted);">Invalid fruit entered:</div>
+        <div style="font-size: 14px; font-weight: bold; color: #d32f2f; margin-bottom: 4px;">"${badFruit}"</div>
+        ${btnsHtml}
+        <select onchange="if(this.value) resolveInvalidFruit(${idx}, '${escapedBad}', this.value);" style="margin-top: 8px; margin-bottom: 0; padding: 8px; font-size: 13px;">
+          <option value="">Or pick any approved fruit...</option>
+          ${optionsHtml}
+        </select>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  function resolveInvalidFruit(itemIdx, badName, chosenCanonical) {
+    if (typeof invalidFruitModalState.onReplace === 'function') {
+      invalidFruitModalState.onReplace(badName, chosenCanonical);
+    }
+    invalidFruitModalState.items.splice(itemIdx, 1);
+
+    if (invalidFruitModalState.items.length === 0) {
+      const resumeCb = invalidFruitModalState.onAllResolved;
+      closeInvalidFruitModal();
+      if (typeof resumeCb === 'function') resumeCb();
+    } else {
+      renderInvalidFruitModal();
+    }
+  }
+
+  function closeInvalidFruitModal() {
+    document.getElementById('invalidFruitModal').style.display = 'none';
+    invalidFruitModalState = { items: [], onReplace: null, onAllResolved: null };
+  }
+
+  // =====================================================================
+  // --- ADMIN PANEL: MASTER FRUITS MANAGER ---
+  // =====================================================================
+  let adminMasterFruits = [];
+  let adminFruitFilter = 'all';
+
+  async function navToAdmin() {
+    if (!currentUserPermissions || (currentUserPermissions.role || '').toLowerCase() !== 'admin') {
+      showToast("Admin access required.", "error");
+      return;
+    }
+    switchScreen('admin');
+    showLoading();
+    try {
+      const res = await apiGet('getMasterFruits');
+      if (res && res.status === 'success') {
+        adminMasterFruits = res.items || [];
+        applyMasterFruitsToApp(res.activeFruits, res.aliasMap);
+        renderAdminFruitsList();
+      } else {
+        showToast(res.error || "Failed to load Master Fruits.", "error");
+      }
+    } catch (e) {
+      showToast("Network error loading Master Fruits.", "error");
+    } finally {
+      hideLoading();
+    }
+  }
+
+  function applyMasterFruitsToApp(activeFruits, aliasMap) {
+    if (Array.isArray(activeFruits)) {
+      window.allFruits = activeFruits;
+      localStorage.setItem('allFruits', JSON.stringify(activeFruits));
+      if (typeof ensureFruitDatalist === 'function') ensureFruitDatalist();
+    }
+    if (aliasMap && typeof aliasMap === 'object') {
+      window.fruitAliasMap = aliasMap;
+      localStorage.setItem('masterFruitAliasMap', JSON.stringify(aliasMap));
+    }
+    if (typeof syncLocalInitDataCache === 'function') syncLocalInitDataCache();
+  }
+
+  function setAdminFruitFilter(filter, btnEl) {
+    adminFruitFilter = filter;
+    document.querySelectorAll('#screen-admin .alpha-pill').forEach(el => el.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    renderAdminFruitsList();
+  }
+
+  function renderAdminFruitsList() {
+    const container = document.getElementById('adminFruitsListContainer');
+    if (!container) return;
+
+    const q = (document.getElementById('adminFruitSearch').value || '').trim().toLowerCase();
+    const filtered = adminMasterFruits.filter(item => {
+      if (adminFruitFilter === 'active' && item.status !== 'Active') return false;
+      if (adminFruitFilter === 'inactive' && item.status !== 'Inactive') return false;
+      if (!q) return true;
+      return item.name.toLowerCase().includes(q) ||
+        (item.aliases || []).some(a => a.toLowerCase().includes(q));
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align:center; color: var(--text-muted); font-size: 13px; padding: 28px 16px;">No fruits match this filter.</div>';
+      return;
+    }
+
+    container.innerHTML = filtered.map(item => {
+      const isAct = item.status === 'Active';
+      const badgeStyle = isAct
+        ? 'background: #e8f5e9; color: #2e7d32; border: 1px solid #c8e6c9;'
+        : 'background: #ffebee; color: #c62828; border: 1px solid #ffcdd2;';
+      const escapedName = item.name.replace(/'/g, "\\'");
+      const aliasChips = (item.aliases && item.aliases.length > 0)
+        ? item.aliases.map(a => `<span style="display:inline-block; background: var(--pill-bg); color: var(--pill-text); border: 1px solid var(--pill-border); font-size: 11px; padding: 2px 8px; border-radius: 12px; margin: 2px 4px 2px 0;">${a}</span>`).join('')
+        : '<span style="font-size: 11px; color: var(--text-light); font-style: italic;">No voice aliases</span>';
+
+      return `
+        <div class="card" style="padding: 12px 14px; margin-bottom: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px;">
+                <strong style="font-size: 15px; color: var(--text-main);">${item.name}</strong>
+                <span style="font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px; ${badgeStyle}">${item.status}</span>
+              </div>
+              <div style="line-height: 1.5;">${aliasChips}</div>
+            </div>
+            <div style="display: flex; gap: 6px; flex-shrink: 0;">
+              <button type="button" onclick="openAdminFruitModal('${escapedName}')" style="background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px;" title="Edit">✏️</button>
+              <button type="button" onclick="promptDeleteAdminFruit('${escapedName}')" style="background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px;" title="Delete">🗑️</button>
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function setAdminFruitStatus(status) {
+    document.getElementById('adminFruitStatusInput').value = status;
+    const actBtn = document.getElementById('adminStatusActiveBtn');
+    const inactBtn = document.getElementById('adminStatusInactiveBtn');
+    if (status === 'Active') {
+      actBtn.className = 'btn btn-green btn-sm';
+      inactBtn.className = 'btn btn-outline-red btn-sm';
+    } else {
+      actBtn.className = 'btn btn-outline-green btn-sm';
+      inactBtn.className = 'btn btn-red btn-sm';
+    }
+  }
+
+  function toggleAdminRenameOption() {
+    const orig = document.getElementById('adminFruitOriginalName').value.trim();
+    const curr = document.getElementById('adminFruitNameInput').value.trim();
+    const wrap = document.getElementById('adminRenameExistingWrap');
+    const hint = document.getElementById('adminRenameHint');
+    if (orig && curr && orig !== curr) {
+      wrap.style.display = 'block';
+      hint.innerText = `Updates existing active rows from "${orig}" → "${curr}".`;
+    } else {
+      wrap.style.display = 'none';
+      document.getElementById('adminRenameExistingCheck').checked = false;
+    }
+  }
+
+  function openAdminFruitModal(fruitName = '') {
+    const existing = fruitName ? adminMasterFruits.find(f => f.name === fruitName) : null;
+    document.getElementById('adminFruitModalTitle').innerText = existing ? 'Edit Fruit' : 'Add Fruit';
+    document.getElementById('adminFruitOriginalName').value = existing ? existing.name : '';
+    document.getElementById('adminFruitNameInput').value = existing ? existing.name : '';
+    document.getElementById('adminFruitAliasesInput').value = existing ? (existing.aliases || []).join(', ') : '';
+    setAdminFruitStatus(existing ? existing.status : 'Active');
+    document.getElementById('adminRenameExistingCheck').checked = false;
+    toggleAdminRenameOption();
+    document.getElementById('adminFruitModal').style.display = 'flex';
+  }
+
+  function closeAdminFruitModal() {
+    document.getElementById('adminFruitModal').style.display = 'none';
+  }
+
+  async function submitAdminFruit() {
+    const originalName = document.getElementById('adminFruitOriginalName').value.trim();
+    const fruitName = document.getElementById('adminFruitNameInput').value.trim();
+    const aliases = document.getElementById('adminFruitAliasesInput').value.trim();
+    const status = document.getElementById('adminFruitStatusInput').value;
+    const renameExistingRows = document.getElementById('adminRenameExistingCheck').checked;
+
+    if (!fruitName) {
+      showToast("Please enter a fruit name.", "error");
+      return;
+    }
+
+    showLoading();
+    try {
+      const res = await apiPost('saveMasterFruit', {
+        originalName,
+        fruitName,
+        aliases,
+        status,
+        renameExistingRows
+      });
+      if (res && res.status === 'success') {
+        closeAdminFruitModal();
+        adminMasterFruits = res.items || [];
+        applyMasterFruitsToApp(res.activeFruits, res.aliasMap);
+        renderAdminFruitsList();
+
+        if (res.renamedRows > 0) {
+          window.localLedgerCache = {};
+          showToast(`Saved & renamed ${res.renamedRows} row(s) in Details FY!`, "success");
+        } else {
+          showToast("Master Fruit saved!", "success");
+        }
+      } else {
+        showToast(res.error || "Could not save fruit.", "error");
+      }
+    } catch (e) {
+      showToast("Network error saving fruit.", "error");
+    } finally {
+      hideLoading();
+    }
+  }
+
+  function promptDeleteAdminFruit(fruitName) {
+    document.getElementById('adminDeleteFruitTarget').value = fruitName;
+    document.getElementById('adminDeleteFruitText').innerText = `Remove "${fruitName}" and its voice aliases from the approved list?`;
+    document.getElementById('adminDeleteFruitModal').style.display = 'flex';
+  }
+
+  function closeAdminDeleteModal() {
+    document.getElementById('adminDeleteFruitModal').style.display = 'none';
+  }
+
+  async function confirmDeleteAdminFruit() {
+    const fruitName = document.getElementById('adminDeleteFruitTarget').value;
+    closeAdminDeleteModal();
+    showLoading();
+    try {
+      const res = await apiPost('deleteMasterFruit', { fruitName });
+      if (res && res.status === 'success') {
+        adminMasterFruits = res.items || [];
+        applyMasterFruitsToApp(res.activeFruits, res.aliasMap);
+        renderAdminFruitsList();
+        showToast(`Deleted "${fruitName}"`, "success");
+      } else {
+        showToast(res.error || "Failed to delete fruit.", "error");
+      }
+    } catch (e) {
+      showToast("Network error deleting fruit.", "error");
+    } finally {
+      hideLoading();
     }
   }
   
