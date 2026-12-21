@@ -4507,7 +4507,7 @@
 
         customers.forEach(c => {
           const balance = parseFloat(c.balance) || 0;
-          if (balance <= 0) return; 
+          if (balance <= 0 || c.isDefaulted) return;
 
           let daysSincePay = 9999;
           if (c.lastPaymentDate && c.lastPaymentDate !== 'No Record') {
@@ -4597,6 +4597,7 @@
         if (parentRow) {
           parentRow.appendChild(detailsSection);
           detailsSection.style.marginTop = '0';
+          detailsSection.style.marginBottom = '0';
           detailsSection.style.borderTop = '1px dashed #ccc';
         }
       } else if (cardType.includes('amt')) {
@@ -4604,12 +4605,14 @@
         const grid = document.getElementById('dashGroup-amount');
         grid.parentNode.insertBefore(detailsSection, grid.nextSibling);
         detailsSection.style.marginTop = '14px';
+        detailsSection.style.marginBottom = '0';
         detailsSection.style.borderTop = 'none';
       } else {
         // Drop it after the Daily Grid
         const grid = document.getElementById('dashGroup-daily');
         grid.parentNode.insertBefore(detailsSection, grid.nextSibling);
         detailsSection.style.marginTop = '14px';
+        detailsSection.style.marginBottom = '0';
         detailsSection.style.borderTop = 'none';
       }
     }
