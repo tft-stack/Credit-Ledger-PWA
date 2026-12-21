@@ -259,6 +259,13 @@
     font-weight: 700 !important;
     }
 
+    /* Highlights defaulted customer rows in Bulk Purchase mode */
+    .defaulted-row-flag {
+      border: 1.5px solid #d32f2f !important;
+      background: rgba(211, 47, 47, 0.08) !important;
+      border-radius: 6px;
+    }
+
     /* DOM Optimization Classes for Ledger */
     .ledger-cell { flex: 1; padding: 0 6px; display: flex; flex-direction: column; }
     .ledger-cell-left { border-right: 1px dashed var(--border-color); }
@@ -366,6 +373,20 @@
             <div id="dashboardTotalBalance" style="font-size: 24px; font-weight: bold; color: #d32f2f; line-height: 1;"><span class="privacy-blur">₹0</span></div>
             <div id="dashboardCustomerCount" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">0 Customers</div>
             <div id="dashboardTransactionCount" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">0 Active Transactions</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- DEFAULTED ACCOUNTS CARD -->
+      <div id="defaultedCardWrapper" style="margin-bottom: 12px;">
+        <div id="card-defaultedAccounts" class="dash-metric-card" onclick="toggleDashboardCard('defaultedAccounts')" style="background: #ffebee; padding: 12px 16px; border-radius: 10px; border: 1px solid #ffcdd2; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s;">
+          <div style="text-align: left;">
+            <div style="color: #b71c1c; font-size: 12px; font-weight: bold; text-transform: uppercase;">🚫 Defaulted Accounts</div>
+            <div style="font-size: 11px; color: #c62828; margin-top: 2px;">Tap to view list</div>
+          </div>
+          <div style="text-align: right;">
+            <div id="dashboardDefaultedBalance" style="font-size: 20px; font-weight: bold; color: #b71c1c; line-height: 1;"><span class="privacy-blur">₹0</span></div>
+            <div id="dashboardDefaultedCount" style="font-size: 11px; color: #c62828; margin-top: 4px;">0 Defaulted</div>
           </div>
         </div>
       </div>
@@ -675,6 +696,9 @@
           
         </div>
         <div class="balance" id="dispOverallBalance">Outstanding: ₹0</div>
+        <div id="ledgerDefaultedBadge" style="display: none; margin-top: 6px;">
+          <span style="display: inline-block; background: #d32f2f; color: #fff; font-size: 11px; font-weight: bold; padding: 3px 10px; border-radius: 12px; letter-spacing: 0.5px;">🚫 DEFAULTED</span>
+        </div>
         <!-- UX UPDATE: Tiny Data Source Indicator moved to header -->
         <div id="ledgerDataSource" style="font-size: 8px; font-weight: bold; color: var(--text-light); opacity: 0.6; margin-top: 4px; letter-spacing: 0.5px; text-transform: uppercase;"></div>
       </div>
@@ -742,13 +766,17 @@
       <h3>Add Entry</h3>
       <label>Customer Name</label>
       <div style="position: relative; margin-bottom: 8px;">
-        <input type="text" id="entryCustomerInput" autocomplete="off" list="customerList" placeholder="🔍 Search Name or UPI..." oninput="handleNativeAutocomplete(this); this.value = this.value.replace(/[^a-zA-Z0-9 @.-_]/g, ''); checkSimilarity(this.value); checkAndFocusAmount(this); toggleClearSearch('entryCustomerInput', 'clearAddSearchBtn'); saveEntryDraft();" style="width: 100%; padding-right: 40px; margin-bottom: 0;">
+        <input type="text" id="entryCustomerInput" autocomplete="off" list="customerList" placeholder="🔍 Search Name or UPI..." oninput="handleNativeAutocomplete(this); this.value = this.value.replace(/[^a-zA-Z0-9 @.-_]/g, ''); checkSimilarity(this.value); checkAndFocusAmount(this); toggleClearSearch('entryCustomerInput', 'clearAddSearchBtn'); checkSingleAddDefaultedState(); saveEntryDraft();" style="width: 100%; padding-right: 40px; margin-bottom: 0;">
         <div id="clearAddSearchBtn" onclick="clearSearch('entryCustomerInput', 'clearAddSearchBtn')" style="display: none; position: absolute; right: 12px; top: 50%; transform: translateY(-50%); background: var(--border-color); color: var(--btn-text); border-radius: 50%; width: 22px; height: 22px; align-items: center; justify-content: center; font-size: 12px; font-weight: bold; cursor: pointer; transition: background 0.3s, color 0.3s;">✕</div>
       </div>
       
       <div id="similarityWarning">
         <strong>Similar names found:</strong> Did you mean to select one of these?<br>
         <div id="similarityChips" style="margin-top: 5px;"></div>
+      </div>
+
+      <div id="defaultedAddWarning" style="display: none; font-size: 12px; color: #b71c1c; background: #ffebee; border: 1px solid #ffcdd2; border-left: 4px solid #d32f2f; padding: 10px 12px; border-radius: 6px; margin-top: 6px; margin-bottom: 12px; line-height: 1.4;">
+        <strong>🚫 Defaulted Customer:</strong> <span id="defaultedAddWarningText"></span>
       </div>
 
       <div style="background: var(--bg-color); padding: 12px; border-radius: 8px; border: 1px solid var(--border-light); margin-top: 12px; transition: background 0.3s, border-color 0.3s;">
@@ -1095,6 +1123,16 @@
       <label>UPI Aliases (Comma Separated)</label>
       <input type="text" id="editCustomerUpiInput" placeholder="xyz@okaxis, john@ybl">
 
+      <div style="background: #ffebee; border: 1px solid #ffcdd2; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;">
+        <label style="display: flex; align-items: center; gap: 8px; margin: 0; text-transform: none; font-size: 13px; font-weight: bold; color: #b71c1c; cursor: pointer;">
+          <input type="checkbox" id="editCustomerDefaultedCheck" style="width: 18px; height: 18px; margin: 0; accent-color: #d32f2f;">
+          <span>🚫 Mark Customer as Defaulted</span>
+        </label>
+        <div style="font-size: 11px; color: #c62828; margin-top: 4px; padding-left: 26px; line-height: 1.3;">
+          Excludes balance from Total Pending &amp; blocks new purchases. Payments remain allowed.
+        </div>
+      </div>
+
       <div class="btn-group">
         <button class="btn btn-outline btn-sm" onclick="closeEditCustomerModal()">Cancel</button>
         <button class="btn btn-blue btn-sm" onclick="saveCustomerProfile()">Save</button>
@@ -1326,6 +1364,45 @@
       </p>
       <div id="invalidFruitList" style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 16px;"></div>
       <button type="button" class="btn btn-outline btn-sm" style="width: 100%;" onclick="closeInvalidFruitModal()">Cancel &amp; Edit Manually</button>
+    </div>
+  </div>
+
+  <!-- ==================== DEFAULTED CUSTOMER BLOCK MODAL ==================== -->
+  <div id="defaultedBlockModal" class="modal-overlay" style="z-index: 3820;">
+    <div class="card" style="width: 100%; max-width: 340px; text-align: center; padding: 22px 18px;">
+      <div style="font-size: 38px; margin-bottom: 8px;">🚫</div>
+      <h3 style="margin-bottom: 8px; color: #d32f2f;">Purchase Not Allowed</h3>
+      <p id="defaultedBlockMessage" style="font-size: 13px; color: var(--text-main); margin: 0 0 18px 0; line-height: 1.5;"></p>
+      <button type="button" class="btn btn-blue btn-sm" style="width: 100%; border-radius: 8px;" onclick="closeDefaultedBlockModal()">OK</button>
+    </div>
+  </div>
+
+  <!-- ==================== BULK DEFAULTED CUSTOMERS BLOCK MODAL ==================== -->
+  <div id="defaultedBulkBlockModal" class="modal-overlay" style="z-index: 3830;">
+    <div class="card" style="width: 100%; max-width: 350px; text-align: center; padding: 22px 18px;">
+      <div style="font-size: 36px; margin-bottom: 6px;">🚫</div>
+      <h3 style="margin-bottom: 6px; color: #d32f2f;">Defaulted Customer(s) Found</h3>
+      <p style="font-size: 12px; color: var(--text-muted); margin: 0 0 12px 0; line-height: 1.4;">
+        Purchase entries are not allowed for defaulted customers. Remove these rows or uncheck Defaulted in their profile:
+      </p>
+      <div id="defaultedBulkList" style="font-size: 13px; color: #b71c1c; margin-bottom: 16px; line-height: 1.6; text-align: left; background: #ffebee; border: 1px solid #ffcdd2; border-left: 4px solid #d32f2f; padding: 10px 12px; border-radius: 8px; max-height: 150px; overflow-y: auto;"></div>
+      <div style="display: flex; gap: 10px;">
+        <button type="button" class="btn btn-outline btn-sm" style="flex: 1;" onclick="closeDefaultedBulkModal()">Cancel</button>
+        <button type="button" class="btn btn-red btn-sm" style="flex: 1;" onclick="removeDefaultedBulkRows()">Remove Rows</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== DEFAULTED ZERO-BALANCE AUTO-PROMPT MODAL ==================== -->
+  <div id="defaultedZeroPromptModal" class="modal-overlay" style="z-index: 3850;">
+    <div class="card" style="width: 100%; max-width: 340px; text-align: center; padding: 22px 18px;">
+      <div style="font-size: 38px; margin-bottom: 8px;">✅</div>
+      <h3 style="margin-bottom: 8px; color: #2e7d32;">Pending Cleared!</h3>
+      <p id="defaultedZeroPromptText" style="font-size: 13px; color: var(--text-main); margin: 0 0 18px 0; line-height: 1.5;"></p>
+      <div style="display: flex; flex-direction: column; gap: 10px;">
+        <button type="button" class="btn btn-green btn-sm" style="width: 100%; border-radius: 8px;" onclick="confirmRemoveFromDefaultList()">Yes, Remove from Default</button>
+        <button type="button" class="btn btn-outline btn-sm" style="width: 100%; border-radius: 8px; color: var(--text-muted); border-color: var(--border-color);" onclick="keepAsDefaultedAction()">Keep as Defaulted</button>
+      </div>
     </div>
   </div>
 
@@ -1711,6 +1788,11 @@
       window.allFruitAliasMap = data.allFruitAliasMap;
       localStorage.setItem('masterAllFruitAliasMap', JSON.stringify(data.allFruitAliasMap));
     }
+
+    if (data.defaultedMap && typeof data.defaultedMap === 'object') {
+      window.defaultedMap = data.defaultedMap;
+      localStorage.setItem('defaultedCustomersMap', JSON.stringify(data.defaultedMap));
+    }
     
   }
 
@@ -1825,6 +1907,7 @@
     const input = document.getElementById(inputId);
     input.value = '';
     toggleClearSearch(inputId, btnId);
+    if (inputId === 'entryCustomerInput') checkSingleAddDefaultedState();
     input.focus(); 
   }
 
@@ -1850,6 +1933,7 @@
       clearDetailsContainer(); 
     }
     if (typeof updateQuickFillPills === 'function') updateQuickFillPills();
+    checkSingleAddDefaultedState();
   }
 
   function toggleFilters() {
@@ -1952,6 +2036,7 @@
     }
     
     document.getElementById('draftIndicator').style.display = 'inline-block';
+    checkSingleAddDefaultedState();
     switchScreen('enter');
   }
 
@@ -2050,11 +2135,17 @@
     clearDetailsContainer();
     
     document.getElementById('draftIndicator').style.display = 'none';
-    
+    checkSingleAddDefaultedState();
     switchScreen('enter');
   }
 
   function routeToAddData(targetType) {
+    const currentCustCheck = document.getElementById('searchCustomerInput').value.trim();
+    if (targetType === 'purchase' && currentCustCheck && isCustomerDefaultedLocal(currentCustCheck)) {
+      showDefaultedBlockModal(currentCustCheck);
+      return false;
+    }
+    
     localStorage.removeItem(ENTRY_DRAFT_KEY); 
     
     const currentCust = document.getElementById('searchCustomerInput').value;
@@ -2606,7 +2697,7 @@
 
     allCusts.forEach(c => {
       const balance = parseFloat(c.balance) || 0;
-      if (balance <= 0) return;
+      if (balance <= 0 || c.isDefaulted) return;
 
       let daysSincePay = 9999;
       if (c.lastPaymentDate && c.lastPaymentDate !== 'No Record') {
@@ -2665,7 +2756,7 @@
     }
 
     let filtered = currentDashboardData.filter(cust => {
-      if (cust.balance === 0) return false; 
+      if (cust.balance === 0 || cust.isDefaulted) return false;
       if (dashboardActiveAlphabet !== 'ALL' && !cust.name.toUpperCase().startsWith(dashboardActiveAlphabet)) return false;
       return true;
     });
@@ -2683,14 +2774,31 @@
     if (sortIconName) sortIconName.innerText = dashboardSortCol === 'name' ? (dashboardSortDir === 'asc' ? '▲' : '▼') : '';
     if (sortIconAmt) sortIconAmt.innerText = dashboardSortCol === 'amount' ? (dashboardSortDir === 'asc' ? '▲' : '▼') : '';
 
-    const allActiveCustomers = currentDashboardData.filter(cust => cust.balance !== 0);
+    const allActiveCustomers = currentDashboardData.filter(cust => cust.balance !== 0 && !cust.isDefaulted);
     let totalOutstanding = 0;
     allActiveCustomers.forEach(c => totalOutstanding += c.balance);
 
     if (totalElem) totalElem.innerHTML = `<span class="${blurClass}">₹${totalOutstanding.toLocaleString('en-IN')}</span>`;
     if (countElem) countElem.innerText = `${allActiveCustomers.length} Unique Customers`;
-    
     if (txCountElem) txCountElem.innerText = `${activeTxCount} Active Transactions`;
+
+    // Defaulted Accounts Card Totals
+    const defaultedCustomers = currentDashboardData.filter(cust => cust.isDefaulted);
+    let totalDefaultedAmt = 0;
+    let defaultedZeroCount = 0;
+    defaultedCustomers.forEach(c => {
+      const b = parseFloat(c.balance) || 0;
+      if (b > 0) totalDefaultedAmt += b;
+      else defaultedZeroCount++;
+    });
+    const defBalEl = document.getElementById('dashboardDefaultedBalance');
+    const defCntEl = document.getElementById('dashboardDefaultedCount');
+    if (defBalEl) defBalEl.innerHTML = `<span class="${blurClass}">₹${totalDefaultedAmt.toLocaleString('en-IN')}</span>`;
+    if (defCntEl) {
+      defCntEl.innerText = defaultedZeroCount > 0
+        ? `${defaultedCustomers.length} Defaulted • ${defaultedZeroCount} at ₹0`
+        : `${defaultedCustomers.length} Defaulted`;
+    }
 
     if (!container) return;
     
@@ -2844,6 +2952,7 @@
         chip.onclick = function() {
           document.getElementById('entryCustomerInput').value = c;
           warningBox.style.display = 'none';
+          checkSingleAddDefaultedState();
           saveEntryDraft();
         };
         chipContainer.appendChild(chip);
@@ -3096,6 +3205,7 @@
         if (window.allFruits) parsed.fruits = [...window.allFruits].sort();
         if (window.fruitAliasMap) parsed.fruitAliasMap = window.fruitAliasMap;
         if (window.allFruitAliasMap) parsed.allFruitAliasMap = window.allFruitAliasMap;
+        if (window.defaultedMap) parsed.defaultedMap = window.defaultedMap;
         localStorage.setItem('ledgerInitData', JSON.stringify(parsed));
       }
     } catch (e) {
@@ -3132,6 +3242,13 @@
         },
         (allowNew) => submitEntry(forceDuplicate, allowNew)
       );
+      return;
+    }
+
+    // STRICT DEFAULTED GATE (Single Add)
+    if ((type === 'Purchase' || type === 'Goods Purchased') && isCustomerDefaultedLocal(name)) {
+      checkSingleAddDefaultedState();
+      showDefaultedBlockModal(name);
       return;
     }
 
@@ -3242,11 +3359,22 @@
         return;
       }
 
+      if (result && result.status === 'defaulted_customer_blocked') {
+        hideLoading();
+        if (result.defaultedMap) applyDefaultedMapToApp(result.defaultedMap);
+        checkSingleAddDefaultedState();
+        showDefaultedBlockModal((result.customers && result.customers[0]) || name);
+        return;
+      }
+
       if (result.status === 'success' || !result.error) {
          localStorage.removeItem(ENTRY_DRAFT_KEY);
          document.getElementById('draftIndicator').style.display = 'none';
         
          showToast("Entry Saved Successfully!", "success");
+         if (result.defaultedBalanceCleared) {
+           queueZeroBalanceDefaultPrompt([name]);
+         }
          isDashboardStale = true;
          updateLocalDashboardMemory(name, parseFloat(amount) || 0, type === 'Payment' || type === 'Amount Received', date);
          syncLocalInitDataCache(); // 0ms local update
@@ -3507,6 +3635,7 @@
     document.getElementById('emptyState').style.display = 'none';
     
     document.getElementById('dispCustomerName').innerText = data.customerName || "Unknown";
+    updateLedgerDefaultedUI(data.customerName || "");
     
     const balElem = document.getElementById('dispOverallBalance');
     if (data.overallBalance >= 0) {
@@ -3833,6 +3962,9 @@
       const res = await apiPost('deleteEntry', { id: id });
       if(res.status === 'success' || !res.error) {
         showToast("Transaction Deleted", "success");
+        if (res.defaultedBalanceCleared) {
+          queueZeroBalanceDefaultPrompt([res.customerName || document.getElementById('dispCustomerName').innerText.trim()]);
+        }
         isDashboardStale = true;
 
         // ZERO-RELOAD UI UPDATE (0ms)
@@ -4134,6 +4266,9 @@
       if (res.status === 'success' || !res.error) {
         localStorage.removeItem(EDIT_DRAFT_KEY);
         showToast("Changes Saved Successfully!", "success");
+        if (res.defaultedBalanceCleared) {
+          queueZeroBalanceDefaultPrompt([res.customerName || custName]);
+        }
         isDashboardStale = true;
 
         let diff = parseFloat(amount) - (parseFloat(oldAmount) || 0);
@@ -4358,7 +4493,16 @@
         'amtGt2L', 'amt1Lto2L', 'amt50kto1L', 'amt25kto50k', 'amt10kto15k', 'amtLt10k'
       ].includes(cardType);
 
-      if (isAnalyticsCard) {
+      if (cardType === 'defaultedAccounts') {
+        const defList = customers.filter(c => c.isDefaulted).map(c => ({
+          name: c.name,
+          amount: parseFloat(c.balance) || 0,
+          lastPaymentDate: c.lastPaymentDate || 'No Record',
+          pendingSince: (parseFloat(c.balance) || 0) <= 0 ? '₹0 (Blocked)' : (c.pendingSince || '—')
+        }));
+        defList.sort((a, b) => (b.amount - a.amount) || a.name.localeCompare(b.name));
+        window.dashboardBreakdowns[cardType] = defList;
+      } else if (isAnalyticsCard) {
         let filtered = [];
 
         customers.forEach(c => {
@@ -4441,7 +4585,13 @@
       activeCard.style.outline = '2px solid #007bff';
       
       // UX UPDATE: Accordion DOM Movement!
-      if (cardType.includes('noPay')) {
+      if (cardType === 'defaultedAccounts') {
+        const wrap = document.getElementById('defaultedCardWrapper');
+        if (wrap) wrap.parentNode.insertBefore(detailsSection, wrap.nextSibling);
+        detailsSection.style.marginTop = '0';
+        detailsSection.style.marginBottom = '12px';
+        detailsSection.style.borderTop = 'none';
+      } else if (cardType.includes('noPay')) {
         // Drop it inside the Overdue Row card
         const parentRow = activeCard.closest('.overdue-row-card');
         if (parentRow) {
@@ -4483,6 +4633,7 @@
     const header = document.getElementById('dashboardDetailsHeader');
     
     const titles = {
+      defaultedAccounts: "🚫 Defaulted Customers", // <--- ADDED
       yestCredit: "Yesterday's Credit Breakdown",
       todayCredit: "Today's Credit Breakdown",
       yestReceived: "Yesterday's Received Breakdown",
@@ -4547,6 +4698,28 @@
       });
       html += `</table>`;
       container.innerHTML = html;
+    } else if (cardType === 'defaultedAccounts') { // <--- ADDED BLOCK START
+      let html = `<table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+                     <tr style="background: #ffebee; border-bottom: 1px solid #ffcdd2; text-transform: uppercase; font-size: 10px; color: #b71c1c;">
+                        <th style="padding: 10px 8px; text-align: left;">Customer</th>
+                        <th style="padding: 10px 6px; text-align: center;">Last Paid</th>
+                        <th style="padding: 10px 6px; text-align: center;">Pending Since</th>
+                        <th style="padding: 10px 10px; text-align: right;">Pending</th>
+                     </tr>`;
+      data.forEach(item => {
+        const escapedName = (item.name || "").replace(/'/g, "\\'");
+        const amtHtml = item.amount > 0
+          ? `<span class="${privacyClass}" style="color: #b71c1c; font-weight: bold;">₹${item.amount.toLocaleString('en-IN')}</span>`
+          : `<span style="color: var(--text-muted); font-weight: bold;">₹0</span>`;
+        html += `<tr onclick="jumpToCustomer('${escapedName}')" style="border-bottom: 1px solid var(--border-light); cursor: pointer;">
+                    <td style="padding: 10px 8px; text-align: left; font-weight: bold; color: var(--text-main);">${item.name}</td>
+                    <td style="padding: 10px 6px; text-align: center; font-size: 11px; color: var(--text-muted);">${item.lastPaymentDate || 'No Record'}</td>
+                    <td style="padding: 10px 6px; text-align: center; font-size: 11px; color: var(--text-muted);">${item.pendingSince || '—'}</td>
+                    <td style="padding: 10px 10px; text-align: right; white-space: nowrap;">${amtHtml}</td>
+                 </tr>`;
+      });
+      html += `</table>`;
+      container.innerHTML = html; // <--- ADDED BLOCK END
     } else {
       // Overdue & Amount Slabs Table with privacy-blur wrapped amount
       let html = `<table style="width: 100%; border-collapse: collapse; font-size: 13px;">
@@ -4685,6 +4858,7 @@
     // Hide balance pill if input is cleared
     if (!val) {
       if (balDisp) balDisp.style.display = 'none';
+      updateBulkDefaultedFlags(); // <--- ADDED
       return;
     }
 
@@ -4741,6 +4915,8 @@
     } else {
       if (balDisp) balDisp.style.display = 'none';
     }
+
+    updateBulkDefaultedFlags(); // <--- ADDED
   }
 
   function setBulkMode(mode) {
@@ -5186,6 +5362,9 @@
     
     const existingUpi = window.upiMap[currentName.toLowerCase()];
     document.getElementById('editCustomerUpiInput').value = existingUpi ? existingUpi.join(', ') : "";
+
+    const defCheck = document.getElementById('editCustomerDefaultedCheck');
+    if (defCheck) defCheck.checked = isCustomerDefaultedLocal(currentName);
     
     document.getElementById('editCustomerModal').style.display = 'flex';
   }
@@ -5194,6 +5373,7 @@
     const oldName = document.getElementById('dispCustomerName').innerText.trim();
     const newName = document.getElementById('editCustomerNameInput').value.trim();
     const upiAliases = document.getElementById('editCustomerUpiInput').value.trim();
+    const isDefaulted = document.getElementById('editCustomerDefaultedCheck') ? document.getElementById('editCustomerDefaultedCheck').checked : false;
 
     if (!newName) { alert("Customer name cannot be empty."); return; }
     
@@ -5204,10 +5384,12 @@
     showLoading();
 
     try {
-      const res = await apiPost('updateCustomerProfile', { oldName: oldName, newName: newName, upiAliases: upiAliases });
+      const res = await apiPost('updateCustomerProfile', { oldName: oldName, newName: newName, upiAliases: upiAliases, isDefaulted: isDefaulted });
       if (res.status === 'success' || !res.error) {
         showToast("Profile Updated!", "success");
         isDashboardStale = true;
+        
+        if (res.defaultedMap) applyDefaultedMapToApp(res.defaultedMap);
 
         if (upiAliases) window.upiMap[newName.toLowerCase()] = upiAliases.split(',').map(s => s.trim()).filter(s => s !== "");
         else delete window.upiMap[newName.toLowerCase()];
@@ -5485,8 +5667,9 @@
 
   const originalRouteToAddData = routeToAddData;
   routeToAddData = function(targetType) {
-    originalRouteToAddData(targetType);
+    if (originalRouteToAddData(targetType) === false) return;
     updateQuickFillPills();
+    checkSingleAddDefaultedState();
     setTimeout(() => document.getElementById('entryAmount').focus(), 100);
   };
 
@@ -6252,6 +6435,7 @@
     }
     saveBulkDraft();
     document.querySelectorAll('.bulk-cust').forEach(el => handleBulkCustChange(el));
+    updateBulkDefaultedFlags(); // <--- ADDED
   }
 
   function updateBulkTotal() {
@@ -6303,6 +6487,8 @@
     } else {
        previewBox.style.display = 'none';
     }
+
+    updateBulkDefaultedFlags(); // <--- ADDED
   }
 
   function saveBulkDraft() {
@@ -6383,6 +6569,7 @@
       addBulkRow();
     }
     updateBulkTotal();
+    updateBulkDefaultedFlags(); // <--- ADDED
   }
 
   function showBulkSkipModal(savedCount, skippedList) {
@@ -6478,6 +6665,15 @@
       return;
     }
 
+    if (typeVal === 'Purchase' || typeVal === 'Goods Purchased') {
+      const blockedDef = validRows.filter(r => isCustomerDefaultedLocal(r.customerName)).map(r => r.customerName);
+      if (blockedDef.length > 0) {
+        updateBulkDefaultedFlags();
+        openDefaultedBulkModal(blockedDef);
+        return;
+      }
+    }
+
     if (mode === 'items' && invalidBulkFruits.length > 0) {
       openInvalidFruitModal(
         invalidBulkFruits,
@@ -6569,6 +6765,14 @@
         return;
       }
 
+      if (res && res.status === 'defaulted_customer_blocked') {
+        hideLoading();
+        if (res.defaultedMap) applyDefaultedMapToApp(res.defaultedMap);
+        updateBulkDefaultedFlags();
+        openDefaultedBulkModal(res.customers || []);
+        return;
+      }
+
       if (res && res.status === 'success') {
         localStorage.removeItem(BULK_DRAFT_KEY); 
         closeBulkModal();
@@ -6617,6 +6821,9 @@
           if (activeCust) {
             loadLedger();
           }
+        }
+        if (Array.isArray(res.clearedDefaultedCustomers) && res.clearedDefaultedCustomers.length > 0) {
+          queueZeroBalanceDefaultPrompt(res.clearedDefaultedCustomers);
         }
 
       } else {
@@ -7287,6 +7494,223 @@
       showToast("Network error deleting fruit.", "error");
     } finally {
       hideLoading();
+    }
+  }
+
+  // =====================================================================
+  // --- DEFAULTED CUSTOMERS ENGINE (BLOCKING, TAGGING & ZERO-PROMPT) ---
+  // =====================================================================
+  window.defaultedMap = JSON.parse(localStorage.getItem('defaultedCustomersMap') || '{}');
+
+  function isCustomerDefaultedLocal(name) {
+    const key = normalizeNameSpaceKey(name);
+    if (!key) return false;
+    if (window.defaultedMap && window.defaultedMap[key]) return true;
+    if (Array.isArray(currentDashboardData) && currentDashboardData.length > 0) {
+      const found = currentDashboardData.find(c => normalizeNameSpaceKey(c.name) === key);
+      if (found) return !!found.isDefaulted;
+    }
+    return false;
+  }
+
+  function applyDefaultedMapToApp(newMap) {
+    if (!newMap || typeof newMap !== 'object') return;
+    window.defaultedMap = newMap;
+    localStorage.setItem('defaultedCustomersMap', JSON.stringify(newMap));
+
+    const syncList = (arr) => {
+      if (!Array.isArray(arr)) return;
+      arr.forEach(c => {
+        const k = normalizeNameSpaceKey(c.name);
+        if (newMap[k]) {
+          c.isDefaulted = true;
+          if (newMap[k].pendingSince !== undefined) c.pendingSince = newMap[k].pendingSince;
+        } else {
+          c.isDefaulted = false;
+          c.pendingSince = '';
+        }
+      });
+    };
+
+    syncList(currentDashboardData);
+    if (window.currentDashboardDataPayload && window.currentDashboardDataPayload.customers &&
+        window.currentDashboardDataPayload.customers !== currentDashboardData) {
+      syncList(window.currentDashboardDataPayload.customers);
+    }
+
+    try {
+      const cached = localStorage.getItem('dashboard_cached_payload');
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed.customers) {
+          syncList(parsed.customers);
+          localStorage.setItem('dashboard_cached_payload', JSON.stringify(parsed));
+        }
+      }
+    } catch (e) {}
+
+    window.dashboardBreakdowns = {};
+    if (typeof syncLocalInitDataCache === 'function') syncLocalInitDataCache();
+    if (typeof applyDashboardFilters === 'function' && currentDashboardData && currentDashboardData.length > 0) {
+      applyDashboardFilters();
+    }
+  }
+
+  function updateLedgerDefaultedUI(custName) {
+    const badge = document.getElementById('ledgerDefaultedBadge');
+    const sticky = document.querySelector('#ledgerCard .sticky-header');
+    const isDef = isCustomerDefaultedLocal(custName);
+    if (badge) badge.style.display = isDef ? 'block' : 'none';
+    if (sticky) {
+      sticky.style.borderBottom = isDef ? '2px dashed #ef9a9a' : '2px dashed var(--border-color)';
+    }
+  }
+
+  function showDefaultedBlockModal(custName) {
+    const msgEl = document.getElementById('defaultedBlockMessage');
+    if (msgEl) {
+      msgEl.innerText = `${custName} is marked as Defaulted. Uncheck Defaulted in the profile to allow purchase entry.`;
+    }
+    document.getElementById('defaultedBlockModal').style.display = 'flex';
+  }
+
+  function closeDefaultedBlockModal() {
+    document.getElementById('defaultedBlockModal').style.display = 'none';
+  }
+
+  function checkSingleAddDefaultedState() {
+    const banner = document.getElementById('defaultedAddWarning');
+    const textEl = document.getElementById('defaultedAddWarningText');
+    if (!banner || !textEl) return false;
+
+    const cust = (document.getElementById('entryCustomerInput').value || '').trim();
+    const type = document.getElementById('entryTypeSelected').value;
+    const isPur = (type === 'Purchase' || type === 'Goods Purchased');
+
+    if (cust && isPur && isCustomerDefaultedLocal(cust)) {
+      textEl.innerText = `${cust} is marked as Defaulted. Uncheck Defaulted in the profile to allow purchase entry, or switch to Payment.`;
+      banner.style.display = 'block';
+      return true;
+    }
+    banner.style.display = 'none';
+    return false;
+  }
+
+  function updateBulkDefaultedFlags() {
+    const typeVal = document.getElementById('bulkEntryTypeSelected') ? document.getElementById('bulkEntryTypeSelected').value : 'Purchase';
+    const isPur = (typeVal === 'Purchase' || typeVal === 'Goods Purchased');
+    const mode = document.getElementById('bulkEntryMode') ? document.getElementById('bulkEntryMode').value : 'quick';
+
+    document.querySelectorAll('.bulk-row').forEach(row => {
+      const custInp = row.querySelector('.bulk-cust');
+      if (!custInp) return;
+      const val = custInp.value.trim();
+      const isDef = val && isPur && isCustomerDefaultedLocal(val);
+
+      if (isDef) {
+        row.classList.add('defaulted-row-flag');
+        custInp.classList.add('unrecognized-item');
+      } else {
+        row.classList.remove('defaulted-row-flag');
+        if (mode === 'items') {
+          validateNotebookInput(custInp, 'customer');
+        } else {
+          custInp.classList.remove('unrecognized-item');
+        }
+      }
+    });
+  }
+
+  let pendingDefaultedBulkNames = [];
+
+  function openDefaultedBulkModal(names) {
+    pendingDefaultedBulkNames = Array.from(new Set(names));
+    const listEl = document.getElementById('defaultedBulkList');
+    if (listEl) {
+      listEl.innerHTML = pendingDefaultedBulkNames.map(n => `<div>• <strong>${n}</strong></div>`).join('');
+    }
+    document.getElementById('defaultedBulkBlockModal').style.display = 'flex';
+  }
+
+  function closeDefaultedBulkModal() {
+    document.getElementById('defaultedBulkBlockModal').style.display = 'none';
+    pendingDefaultedBulkNames = [];
+  }
+
+  function removeDefaultedBulkRows() {
+    const blockedKeys = new Set(pendingDefaultedBulkNames.map(n => normalizeNameSpaceKey(n)));
+    closeDefaultedBulkModal();
+
+    const rows = Array.from(document.querySelectorAll('.bulk-row'));
+    rows.forEach(row => {
+      const inp = row.querySelector('.bulk-cust');
+      if (inp && blockedKeys.has(normalizeNameSpaceKey(inp.value))) {
+        removeBulkRow(row.id);
+      }
+    });
+    updateBulkDefaultedFlags();
+    showToast("Removed defaulted customer row(s).", "success");
+  }
+
+  let zeroBalanceDefaultQueue = [];
+
+  function queueZeroBalanceDefaultPrompt(customerNames) {
+    if (!currentUserPermissions || currentUserPermissions.customersAccess !== 'Full') return;
+    if (!Array.isArray(customerNames) || customerNames.length === 0) return;
+
+    customerNames.forEach(name => {
+      if (name && isCustomerDefaultedLocal(name) &&
+          !zeroBalanceDefaultQueue.some(q => normalizeNameSpaceKey(q) === normalizeNameSpaceKey(name))) {
+        zeroBalanceDefaultQueue.push(name);
+      }
+    });
+
+    if (document.getElementById('defaultedZeroPromptModal').style.display !== 'flex') {
+      showNextZeroBalanceDefaultPrompt();
+    }
+  }
+
+  function showNextZeroBalanceDefaultPrompt() {
+    if (zeroBalanceDefaultQueue.length === 0) {
+      document.getElementById('defaultedZeroPromptModal').style.display = 'none';
+      return;
+    }
+    const custName = zeroBalanceDefaultQueue[0];
+    document.getElementById('defaultedZeroPromptText').innerText =
+      `${custName}'s pending balance is now ₹0. Remove them from the Defaulted list?`;
+    document.getElementById('defaultedZeroPromptModal').style.display = 'flex';
+  }
+
+  function keepAsDefaultedAction() {
+    zeroBalanceDefaultQueue.shift();
+    showNextZeroBalanceDefaultPrompt();
+  }
+
+  async function confirmRemoveFromDefaultList() {
+    const custName = zeroBalanceDefaultQueue.shift();
+    document.getElementById('defaultedZeroPromptModal').style.display = 'none';
+    if (!custName) return;
+
+    showLoading();
+    try {
+      const res = await apiPost('toggleCustomerDefault', { customerName: custName, isDefaulted: false });
+      if (res && res.status === 'success') {
+        if (res.defaultedMap) applyDefaultedMapToApp(res.defaultedMap);
+        isDashboardStale = true;
+        showToast(`${custName} removed from Defaulted list.`, "success");
+
+        const dispName = document.getElementById('dispCustomerName') ? document.getElementById('dispCustomerName').innerText.trim() : '';
+        if (normalizeNameSpaceKey(dispName) === normalizeNameSpaceKey(custName)) {
+          updateLedgerDefaultedUI(dispName);
+        }
+      } else {
+        showToast(res.error || "Could not update Defaulted status.", "error");
+      }
+    } catch (e) {
+      showToast("Network error updating Defaulted status.", "error");
+    } finally {
+      hideLoading();
+      showNextZeroBalanceDefaultPrompt();
     }
   }
   
