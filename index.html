@@ -1111,7 +1111,11 @@
   <!-- ==================== EDIT CUSTOMER PROFILE MODAL ==================== -->
   <div id="editCustomerModal" class="modal-overlay">
     <div class="card" style="width: 100%; max-width: 350px;">
-      <h3>Edit Profile</h3>
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+        <h3 style="margin: 0;">Edit Profile</h3>
+        <input type="checkbox" id="editCustomerDefaultedCheck" onchange="toggleEditDefaultedNotice()" title="Mark Customer as Defaulted" style="width: 20px; height: 20px; margin: 0; accent-color: #d32f2f; cursor: pointer;">
+      </div>
+
       <label>Customer Name</label>
       <input type="text" id="editCustomerNameInput" autocomplete="off" placeholder="Enter customer name" oninput="this.value = this.value.replace(/[^a-zA-Z0-9 ]/g, ''); checkEditSimilarity(this.value);">
       
@@ -1123,14 +1127,8 @@
       <label>UPI Aliases (Comma Separated)</label>
       <input type="text" id="editCustomerUpiInput" placeholder="xyz@okaxis, john@ybl">
 
-      <div style="background: #ffebee; border: 1px solid #ffcdd2; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px;">
-        <label style="display: flex; align-items: center; gap: 8px; margin: 0; text-transform: none; font-size: 13px; font-weight: bold; color: #b71c1c; cursor: pointer;">
-          <input type="checkbox" id="editCustomerDefaultedCheck" style="width: 18px; height: 18px; margin: 0; accent-color: #d32f2f;">
-          <span>🚫 Mark Customer as Defaulted</span>
-        </label>
-        <div style="font-size: 11px; color: #c62828; margin-top: 4px; padding-left: 26px; line-height: 1.3;">
-          Excludes balance from Total Pending &amp; blocks new purchases. Payments remain allowed.
-        </div>
+      <div id="editDefaultedNoticeBox" style="display: none; background: #ffebee; border: 1px solid #ffcdd2; border-radius: 8px; padding: 10px 12px; margin-bottom: 14px; font-size: 12px; color: #b71c1c; line-height: 1.4;">
+        Customer balance excluded from Total Pending &amp; new Purchases are blocked. New payment entries are still allowed.
       </div>
 
       <div class="btn-group">
@@ -5358,6 +5356,14 @@
     }
   };
 
+  function toggleEditDefaultedNotice() {
+    const defCheck = document.getElementById('editCustomerDefaultedCheck');
+    const noticeBox = document.getElementById('editDefaultedNoticeBox');
+    if (noticeBox && defCheck) {
+      noticeBox.style.display = defCheck.checked ? 'block' : 'none';
+    }
+  }
+
   function openEditCustomerModal() {
     const currentName = document.getElementById('dispCustomerName').innerText;
     if (!currentName) return;
@@ -5368,6 +5374,7 @@
 
     const defCheck = document.getElementById('editCustomerDefaultedCheck');
     if (defCheck) defCheck.checked = isCustomerDefaultedLocal(currentName);
+    toggleEditDefaultedNotice();
     
     document.getElementById('editCustomerModal').style.display = 'flex';
   }
