@@ -1488,6 +1488,46 @@
   const API_URL = "https://script.google.com/macros/s/AKfycbwaZL5E5fePFLabRz5NnXvwFzApxBILHR-8V15csIHCDoDdXIyVzGnz0wP9KhLAaBzg0w/exec"; 
   
   let allCustomers = [];
+
+  let allCustomersLowerMap = new Map();
+  let allFruitsLowerSet = new Set();
+
+  function rebuildFastLookupMaps() {
+    allCustomersLowerMap = new Map();
+    (allCustomers || []).forEach(c => {
+      if (c) allCustomersLowerMap.set(c.toLowerCase(), c);
+    });
+    allFruitsLowerSet = new Set();
+    (window.allFruits || []).forEach(f => {
+      if (f) allFruitsLowerSet.add(f.toLowerCase());
+    });
+  }
+
+  function rebuildCustomerDatalist() {
+    const datalist = document.getElementById('customerList');
+    if (!datalist) return;
+    const frag = document.createDocumentFragment();
+    (allCustomers || []).forEach(c => {
+      const opt = document.createElement('option');
+      opt.value = c;
+      frag.appendChild(opt);
+
+      const aliases = window.upiMap && window.upiMap[c.toLowerCase()];
+      if (Array.isArray(aliases)) {
+        aliases.forEach(upiAlias => {
+          const clean = upiAlias.trim();
+          if (clean) {
+            const upiOpt = document.createElement('option');
+            upiOpt.value = `${c} (${clean})`;
+            frag.appendChild(upiOpt);
+          }
+        });
+      }
+    });
+    datalist.innerHTML = '';
+    datalist.appendChild(frag);
+  }
+  
   let selectedMonths = [];
   let currentLedgerHistory = []; 
   let recentCustomers = JSON.parse(localStorage.getItem('recentCustomers')) || [];
@@ -1751,16 +1791,15 @@
       applyRolePermissions(data.permissions);
     }
 
+    if (data.upiMap && typeof data.upiMap === 'object') {
+      window.upiMap = data.upiMap;
+    }
+
     allCustomers = data.customers || [];
-    const datalist = document.getElementById('customerList');
-    datalist.innerHTML = ''; 
-    allCustomers.forEach(c => {
-      let opt = document.createElement('option'); opt.value = c; datalist.appendChild(opt);
-    });
 
     const fySelect = document.getElementById('fySelect');
     const currentSelection = fySelect.value;
-    fySelect.innerHTML = ''; 
+    fySelect.innerHTML = '';
     let allOpt = document.createElement('option'); allOpt.value = 'ALL'; allOpt.innerText = 'All Time';
     fySelect.appendChild(allOpt);
 
@@ -1781,17 +1820,17 @@
       window.fruitAliasMap = data.fruitAliasMap;
       localStorage.setItem('masterFruitAliasMap', JSON.stringify(data.fruitAliasMap));
     }
-
     if (data.allFruitAliasMap && typeof data.allFruitAliasMap === 'object') {
       window.allFruitAliasMap = data.allFruitAliasMap;
       localStorage.setItem('masterAllFruitAliasMap', JSON.stringify(data.allFruitAliasMap));
     }
-
     if (data.defaultedMap && typeof data.defaultedMap === 'object') {
       window.defaultedMap = data.defaultedMap;
       localStorage.setItem('defaultedCustomersMap', JSON.stringify(data.defaultedMap));
     }
-    
+
+    rebuildFastLookupMaps();
+    rebuildCustomerDatalist();
   }
 
   function applyRolePermissions(perms) {
@@ -2555,6 +2594,8 @@
   const DASHBOARD_CACHE_KEY = 'dashboard_cached_payload';
   const DASHBOARD_TTL_MS = 5 * 60 * 1000; // 5 Minutes TTL for auto-refresh
 
+  let dashboardFetchPromise = null;
+
   async function loadDashboardData(forceNetwork = false) {
     const now = Date.now();
     let cachedPayload = window.currentDashboardDataPayload;
@@ -2579,56 +2620,62 @@
       applyDashboardFilters();
     }
 
-    // Check if cache is expired or marked stale by a write action
     const cacheAge = cachedPayload && cachedPayload._cachedAt ? (now - cachedPayload._cachedAt) : Infinity;
     const needsRefresh = forceNetwork || isDashboardStale || !cachedPayload || (cacheAge > DASHBOARD_TTL_MS);
 
-    // If cache is fresh and no write has happened, STOP HERE — no network call!
     if (!needsRefresh) {
       return;
     }
-  
-    // 3. Only show spinner if there is NO data on screen at all
+
+    // Coalesce duplicate concurrent fetches (eliminates double call on startup)
+    if (dashboardFetchPromise && !forceNetwork) {
+      return dashboardFetchPromise;
+    }
+
     const hasVisibleData = currentDashboardData && currentDashboardData.length > 0;
     if (!hasVisibleData) {
       showLoading();
     }
 
-    try {
-      const data = await apiGet('getDashboardData');
+    dashboardFetchPromise = (async () => {
+      try {
+        const data = await apiGet('getDashboardData');
 
-      if (data && data.customers) {
-        data._cachedAt = Date.now(); // Stamp cache time
-        window.currentDashboardDataPayload = data;
-        window.dashboardBreakdowns = {}; // Reset drill-down breakdown memory
-      
-        currentDashboardData = data.customers;
-        currentTodaysCollection = data.todaysCollection || 0;
-        isDashboardStale = false; // Mark clean
+        if (data && data.customers) {
+          data._cachedAt = Date.now();
+          window.currentDashboardDataPayload = data;
+          window.dashboardBreakdowns = {};
 
-        // Save to device storage for instant startup next time
-        try {
-          localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify(data));
-        } catch (err) {
-          console.warn("Local storage full, using RAM cache only.");
+          currentDashboardData = data.customers;
+          currentTodaysCollection = data.todaysCollection || 0;
+          isDashboardStale = false;
+
+          try {
+            localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify(data));
+          } catch (err) {
+            console.warn("Local storage full, using RAM cache only.");
+          }
+
+          if (activeDashboardCard) {
+            toggleDashboardCard(activeDashboardCard);
+          }
+
+          applyDashboardFilters();
         }
-
-        if (activeDashboardCard) { 
-          toggleDashboardCard(activeDashboardCard); 
+      } catch (e) {
+        console.error("Dashboard Sync Error:", e);
+        if (!hasVisibleData) {
+          showToast("Failed to sync latest dashboard.", "error");
         }
-      
-        applyDashboardFilters(); 
+      } finally {
+        dashboardFetchPromise = null;
+        if (!hasVisibleData) {
+          hideLoading();
+        }
       }
-    } catch (e) {
-      console.error("Dashboard Sync Error:", e);
-      if (!hasVisibleData) {
-        showToast("Failed to sync latest dashboard.", "error");
-      }
-    } finally {
-      if (!hasVisibleData) {
-        hideLoading();
-      }
-    }
+    })();
+
+    return dashboardFetchPromise;
   }
 
   // Seamless, instantaneous tab switches:
@@ -3204,6 +3251,7 @@
         if (window.fruitAliasMap) parsed.fruitAliasMap = window.fruitAliasMap;
         if (window.allFruitAliasMap) parsed.allFruitAliasMap = window.allFruitAliasMap;
         if (window.defaultedMap) parsed.defaultedMap = window.defaultedMap;
+        if (window.upiMap) parsed.upiMap = window.upiMap;
         localStorage.setItem('ledgerInitData', JSON.stringify(parsed));
       }
     } catch (e) {
@@ -3314,6 +3362,7 @@
     if (!allCustomers.includes(name)) {
       allCustomers.push(name);
       let opt = document.createElement('option'); opt.value = name; document.getElementById('customerList').appendChild(opt);
+      allCustomersLowerMap.set(name.toLowerCase(), name);
     }
     updateRecentCustomers(name); 
 
@@ -3985,14 +4034,21 @@
           // Phase 3: Instant Memory Injection (Corrected placement)
           updateLocalDashboardMemory(currentCustName, parseFloat(item.amount) || 0, item.type === 'Purchase' || item.type === 'Goods Purchased', null);
           
-          const lastPaidAmt = document.getElementById('viewLastPaidAmount').innerText.replace(/[^0-9.-]+/g,"");
-          const lastPaidDate = document.getElementById('viewLastPaidDate').innerText;
+          const lastPaidAmt = (res.balanceInfo && res.balanceInfo.lastPaymentAmount !== undefined)
+            ? res.balanceInfo.lastPaymentAmount
+            : (parseFloat(document.getElementById('viewLastPaidAmount').innerText.replace(/[^0-9.-]+/g, "")) || 0);
+          const lastPaidDate = (res.balanceInfo && res.balanceInfo.lastPaymentDate !== undefined)
+            ? res.balanceInfo.lastPaymentDate
+            : (document.getElementById('viewLastPaidDate').innerText === '--/--/----' ? null : document.getElementById('viewLastPaidDate').innerText);
+          const finalBal = (res.balanceInfo && res.balanceInfo.overallBalance !== undefined)
+            ? res.balanceInfo.overallBalance
+            : currentBal;
 
           renderLedger({
             customerName: currentCustName,
-            overallBalance: currentBal,
-            lastPaymentAmount: parseFloat(lastPaidAmt) || 0,
-            lastPaymentDate: lastPaidDate === '--/--/----' ? null : lastPaidDate,
+            overallBalance: finalBal,
+            lastPaymentAmount: lastPaidAmt,
+            lastPaymentDate: lastPaidDate,
             history: currentLedgerHistory,
             dataSource: "⚡ INSTANT UI UPDATE"
           });
@@ -4276,12 +4332,11 @@
         let itemIndex = currentLedgerHistory.findIndex(i => i.id.toString() === id);
         if (itemIndex > -1) {
           let item = currentLedgerHistory[itemIndex];
-          let diff = parseFloat(amount) - (parseFloat(oldAmount) || 0);
-          
+
           const currentBalText = document.getElementById('dispOverallBalance').innerText;
-          let currentBal = parseFloat(currentBalText.replace(/[^0-9.-]+/g,"")) || 0;
+          let currentBal = parseFloat(currentBalText.replace(/[^0-9.-]+/g, "")) || 0;
           if (currentBalText.includes("Advance")) currentBal = -Math.abs(currentBal);
-          
+
           if (type === 'Purchase' || type === 'Goods Purchased') currentBal += diff;
           else currentBal -= diff;
 
@@ -4291,16 +4346,23 @@
           item.notes = notes;
           item.details = updatedDetails;
 
-          currentLedgerHistory.sort((a, b) => (a.rawDate || 0) - (b.rawDate || 0)); // Re-sort if date changed
+          currentLedgerHistory.sort((a, b) => (a.rawDate || 0) - (b.rawDate || 0));
 
-          const lastPaidAmt = document.getElementById('viewLastPaidAmount').innerText.replace(/[^0-9.-]+/g,"");
-          const lastPaidDate = document.getElementById('viewLastPaidDate').innerText;
+          const lastPaidAmt = (res.balanceInfo && res.balanceInfo.lastPaymentAmount !== undefined)
+            ? res.balanceInfo.lastPaymentAmount
+            : (parseFloat(document.getElementById('viewLastPaidAmount').innerText.replace(/[^0-9.-]+/g, "")) || 0);
+          const lastPaidDate = (res.balanceInfo && res.balanceInfo.lastPaymentDate !== undefined)
+            ? res.balanceInfo.lastPaymentDate
+            : (document.getElementById('viewLastPaidDate').innerText === '--/--/----' ? null : document.getElementById('viewLastPaidDate').innerText);
+          const finalBal = (res.balanceInfo && res.balanceInfo.overallBalance !== undefined)
+            ? res.balanceInfo.overallBalance
+            : currentBal;
 
           renderLedger({
             customerName: custName,
-            overallBalance: currentBal,
-            lastPaymentAmount: parseFloat(lastPaidAmt) || 0,
-            lastPaymentDate: lastPaidDate === '--/--/----' ? null : lastPaidDate,
+            overallBalance: finalBal,
+            lastPaymentAmount: lastPaidAmt,
+            lastPaymentDate: lastPaidDate,
             history: currentLedgerHistory,
             dataSource: "⚡ INSTANT UI UPDATE"
           });
@@ -4982,6 +5044,7 @@
       }
       updateBulkRowUI();
       updateBulkTotal();
+      updateBulkDefaultedFlags();
       saveBulkDraft();
     }
   }
@@ -5008,8 +5071,8 @@
            <span class="bulk-sno" style="font-weight: 600; color: var(--text-muted); width: 14px; flex-shrink: 0; text-align: left; font-size: 11px;"></span>
            
            <input type="text" class="input-field bulk-cust" list="customerList" placeholder="Name" value="${cust}" style="border: none; background: transparent; padding: 0; margin: 0; flex: 2.5; min-width: 0; font-weight: 600; border-radius: 0; outline: none; box-shadow: none; font-size: 13px; text-overflow: ellipsis; white-space: nowrap;" 
-             oninput="validateNotebookInput(this, 'customer'); updateBulkTotal();" 
-             onblur="handleNativeAutocomplete(this); checkBulkExactMatch(this); validateNotebookInput(this, 'customer'); updateBulkTotal(); saveBulkDraft();">
+            oninput="validateNotebookInput(this, 'customer'); updateBulkDefaultedFlags(); updateBulkTotal();" 
+            onblur="handleNativeAutocomplete(this); checkBulkExactMatch(this); validateNotebookInput(this, 'customer'); updateBulkDefaultedFlags(); updateBulkTotal(); saveBulkDraft();">
            
            <input type="number" inputmode="decimal" class="input-field bulk-qty" placeholder="Qty" value="${qty}" style="border: 1px solid var(--border-light); background: var(--pill-bg); padding: 2px 0; margin: 0; flex: 0.8; min-width: 0; text-align: center; border-radius: 4px; outline: none; box-shadow: none; font-size: 13px;" 
              oninput="updateBulkTotal();" 
@@ -5149,37 +5212,35 @@
       dl.id = 'fruitList';
       document.body.appendChild(dl);
     }
-    dl.innerHTML = '';
+    const frag = document.createDocumentFragment();
     window.allFruits.forEach(f => {
-      let opt = document.createElement('option');
+      const opt = document.createElement('option');
       opt.value = f;
-      dl.appendChild(opt);
+      frag.appendChild(opt);
     });
+    dl.innerHTML = '';
+    dl.appendChild(frag);
   }
 
   function validateNotebookInput(inputEl, type) {
     if (!inputEl) return;
     const val = inputEl.value.trim().toLowerCase();
-    
     if (!val) {
       inputEl.classList.remove('unrecognized-item');
       return;
     }
 
-    let isRecognized = false;
-    if (type === 'customer') {
-      const custList = typeof allCustomers !== 'undefined' ? allCustomers : [];
-      isRecognized = custList.some(c => c.toLowerCase() === val);
-    } else if (type === 'fruit') {
-      const fruitList = typeof allFruits !== 'undefined' ? allFruits : [];
-      isRecognized = fruitList.some(f => f.toLowerCase() === val);
+    if (type === 'customer' && allCustomersLowerMap.size === 0 && allCustomers.length > 0) {
+      rebuildFastLookupMaps();
+    } else if (type === 'fruit' && allFruitsLowerSet.size === 0 && (window.allFruits || []).length > 0) {
+      rebuildFastLookupMaps();
     }
 
-    if (isRecognized) {
-      inputEl.classList.remove('unrecognized-item');
-    } else {
-      inputEl.classList.add('unrecognized-item');
-    }
+    const isRecognized = (type === 'customer')
+      ? allCustomersLowerMap.has(val)
+      : allFruitsLowerSet.has(val);
+
+    inputEl.classList.toggle('unrecognized-item', !isRecognized);
   }
 
   function triggerManualArchive() {
@@ -5320,42 +5381,6 @@
     }
   }
 
-  // 2. Injector: Populates the native datalist with Names AND Formatted Bracket Aliases
-  const originalPopulate = populateInitialUI;
-  populateInitialUI = function(data) {
-    if (data && data.upiMap) window.upiMap = data.upiMap;
-    
-    // Run original populate (which handles FY tabs, fruits, etc.)
-    originalPopulate(data);
-
-    // Now, override the datalist to include our compact bracketed aliases
-    const datalist = document.getElementById('customerList');
-    if (datalist && data.customers) {
-      datalist.innerHTML = ''; 
-      
-      data.customers.forEach(c => {
-        // A. Add standard customer name
-        let opt = document.createElement('option'); 
-        opt.value = c; 
-        datalist.appendChild(opt);
-
-        // B. Add bracketed UPI aliases if they exist
-        const lowerC = c.toLowerCase();
-        if (window.upiMap && window.upiMap[lowerC]) {
-          window.upiMap[lowerC].forEach(upiAlias => {
-            let cleanAlias = upiAlias.trim();
-            if (cleanAlias) {
-              // Compact bracket format: "Anil Nishan BD (Anil Koundal)"
-              let upiOpt = document.createElement('option');
-              upiOpt.value = `${c} (${cleanAlias})`;
-              datalist.appendChild(upiOpt);
-            }
-          });
-        }
-      });
-    }
-  };
-
   function toggleEditDefaultedNotice() {
     const defCheck = document.getElementById('editCustomerDefaultedCheck');
     const noticeBox = document.getElementById('editDefaultedNoticeBox');
@@ -5383,10 +5408,12 @@
     const oldName = document.getElementById('dispCustomerName').innerText.trim();
     const newName = document.getElementById('editCustomerNameInput').value.trim();
     const upiAliases = document.getElementById('editCustomerUpiInput').value.trim();
-    const isDefaulted = document.getElementById('editCustomerDefaultedCheck') ? document.getElementById('editCustomerDefaultedCheck').checked : false;
+    const isDefaulted = document.getElementById('editCustomerDefaultedCheck')
+      ? document.getElementById('editCustomerDefaultedCheck').checked
+      : false;
 
     if (!newName) { alert("Customer name cannot be empty."); return; }
-    
+
     const duplicateCheck = allCustomers.find(c => c.toLowerCase() === newName.toLowerCase() && c.toLowerCase() !== oldName.toLowerCase());
     if (duplicateCheck) { alert(`The name "${duplicateCheck}" already exists in your ledger!`); return; }
 
@@ -5394,26 +5421,69 @@
     showLoading();
 
     try {
-      const res = await apiPost('updateCustomerProfile', { oldName: oldName, newName: newName, upiAliases: upiAliases, isDefaulted: isDefaulted });
+      const res = await apiPost('updateCustomerProfile', {
+        oldName: oldName, newName: newName, upiAliases: upiAliases, isDefaulted: isDefaulted
+      });
       if (res.status === 'success' || !res.error) {
         showToast("Profile Updated!", "success");
         isDashboardStale = true;
-        
-        if (res.defaultedMap) applyDefaultedMapToApp(res.defaultedMap);
 
-        if (upiAliases) window.upiMap[newName.toLowerCase()] = upiAliases.split(',').map(s => s.trim()).filter(s => s !== "");
+        const isRename = oldName.toLowerCase() !== newName.toLowerCase();
+
+        if (upiAliases) window.upiMap[newName.toLowerCase()] = upiAliases.split(',').map(s => s.trim()).filter(Boolean);
         else delete window.upiMap[newName.toLowerCase()];
-        if (oldName.toLowerCase() !== newName.toLowerCase()) delete window.upiMap[oldName.toLowerCase()];
+        if (isRename) delete window.upiMap[oldName.toLowerCase()];
 
-        allCustomers = allCustomers.map(c => c.toLowerCase() === oldName.toLowerCase() ? newName : c);
-        recentCustomers = recentCustomers.map(c => c.toLowerCase() === oldName.toLowerCase() ? newName : c);
-        localStorage.setItem('recentCustomers', JSON.stringify(recentCustomers));
-        renderRecentCustomers();
+        if (isRename) {
+          allCustomers = allCustomers.map(c => c.toLowerCase() === oldName.toLowerCase() ? newName : c);
+          recentCustomers = recentCustomers.map(c => c.toLowerCase() === oldName.toLowerCase() ? newName : c);
+          localStorage.setItem('recentCustomers', JSON.stringify(recentCustomers));
+          renderRecentCustomers();
 
+          // Patch RAM & localStorage dashboard cache for the renamed customer
+          const renameInList = (arr) => {
+            if (!Array.isArray(arr)) return;
+            arr.forEach(c => { if ((c.name || '').toLowerCase() === oldName.toLowerCase()) c.name = newName; });
+          };
+          renameInList(currentDashboardData);
+          if (window.currentDashboardDataPayload && window.currentDashboardDataPayload.customers !== currentDashboardData) {
+            renameInList(window.currentDashboardDataPayload.customers);
+          }
+          try {
+            const cachedDash = localStorage.getItem(DASHBOARD_CACHE_KEY);
+            if (cachedDash) {
+              const parsedDash = JSON.parse(cachedDash);
+              if (parsedDash.customers) {
+                renameInList(parsedDash.customers);
+                localStorage.setItem(DASHBOARD_CACHE_KEY, JSON.stringify(parsedDash));
+              }
+            }
+          } catch (e) {}
+
+          // Re-key active localLedgerCache & IndexedDB entries
+          const oldPrefix = oldName.toLowerCase() + '_';
+          const newPrefix = newName.toLowerCase() + '_';
+          Object.keys(window.localLedgerCache).forEach(k => {
+            if (k.startsWith(oldPrefix)) {
+              const entry = { ...window.localLedgerCache[k], customerName: newName };
+              const newKey = newPrefix + k.slice(oldPrefix.length);
+              window.localLedgerCache[newKey] = entry;
+              delete window.localLedgerCache[k];
+              if (typeof LedgerDB !== 'undefined') LedgerDB.saveLedger(newKey, entry);
+            }
+          });
+        }
+
+        if (res.defaultedMap) applyDefaultedMapToApp(res.defaultedMap);
+        rebuildFastLookupMaps();
+        rebuildCustomerDatalist();
+        syncLocalInitDataCache();
+
+        // Update active Ledger UI immediately in 0ms (no blocking loadLedger round-trip)
         document.getElementById('searchCustomerInput').value = newName;
         toggleClearSearch('searchCustomerInput', 'clearSearchBtn');
-        syncLocalInitDataCache();
-        await loadLedger();
+        document.getElementById('dispCustomerName').innerText = newName;
+        updateLedgerDefaultedUI(newName);
       } else {
         showToast("Failed to update profile", "error");
       }
@@ -6389,6 +6459,7 @@
       });
 
       if (typeof updateBulkTotal === 'function') updateBulkTotal();
+      updateBulkDefaultedFlags();
       if (typeof saveBulkDraft === 'function') saveBulkDraft();
       showToast(`🎤 "${transcript}" ➔ Added ${parsedItems.length} item(s)`, "success");
       if (typeof scrollToPreviewBox === 'function') scrollToPreviewBox();
@@ -6471,7 +6542,7 @@
       
       // Auto-Consolidation Preview Grouping
       if (mode === 'items' && cust && rowAmt > 0) {
-         const exactMatch = allCustomers.find(c => c.toLowerCase() === cust.toLowerCase()) || cust;
+         const exactMatch = allCustomersLowerMap.get(cust.toLowerCase()) || cust;
          if (!previewMap[exactMatch]) previewMap[exactMatch] = { count: 0, total: 0 };
          previewMap[exactMatch].count++;
          previewMap[exactMatch].total += rowAmt;
@@ -6497,8 +6568,6 @@
     } else {
        previewBox.style.display = 'none';
     }
-
-    updateBulkDefaultedFlags(); // <--- ADDED
   }
 
   function saveBulkDraft() {
@@ -6809,6 +6878,7 @@
             // FIXED: Removed 'window.' prefix which caused the undefined push crash
             if (!allCustomers.includes(nc)) {
               allCustomers.push(nc);
+              allCustomersLowerMap.set(nc.toLowerCase(), nc); // <--- ADDED
               let opt = document.createElement('option'); opt.value = nc; 
               document.getElementById('customerList').appendChild(opt);
             }
@@ -7323,6 +7393,7 @@
       window.allFruits = activeFruits;
       localStorage.setItem('allFruits', JSON.stringify(activeFruits));
       if (typeof ensureFruitDatalist === 'function') ensureFruitDatalist();
+      rebuildFastLookupMaps();
     }
     if (aliasMap && typeof aliasMap === 'object') {
       window.fruitAliasMap = aliasMap;
