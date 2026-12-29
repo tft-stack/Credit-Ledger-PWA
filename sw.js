@@ -1,4 +1,4 @@
-const CACHE_NAME = 'credit-ledger-shell-v1.2';
+const CACHE_NAME = 'credit-ledger-shell-v4';
 
 const APP_SHELL = [
   './',
