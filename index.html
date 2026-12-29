@@ -5167,6 +5167,8 @@
       inputElement.value = inputStr; 
     }
 
+    if (!warningBox || !chipContainer) return; // <--- ADDED GUARD
+
     const lowerInput = inputStr.toLowerCase().trim();
     
     warningBox.style.display = 'none'; 
