@@ -3510,6 +3510,7 @@
          showToast("Failed to save: " + result.error, "error");
       }
     } catch (e) {
+      reportClientError('submitEntry', e);
       showToast("Network Error: Could not save entry.", "error");
     } finally {
       hideLoading();
@@ -4089,6 +4090,7 @@
          alert("BACKEND ERROR: " + res.error); 
       }
     } catch (e) {
+      reportClientError('confirmDelete', e);
       alert("FRONTEND ERROR: " + e.message); 
     } finally {
       hideLoading();
@@ -4403,6 +4405,7 @@
         showToast("Failed to save changes.", "error");
       }
     } catch (e) {
+      reportClientError('saveEdit', e);
       showToast("Network Error.", "error");
     } finally {
       hideLoading();
@@ -5522,6 +5525,7 @@
         showToast("Failed to update profile", "error");
       }
     } catch (e) {
+      reportClientError('saveCustomerProfile', e);
       showToast("Network Error.", "error");
     } finally {
       hideLoading();
@@ -6944,6 +6948,7 @@
         throw new Error(res.error || 'Unknown server error');
       }
     } catch(e) {
+      reportClientError('submitBulkEntries', e);
       showToast("Save Failed: " + e.message, "error");
     } finally {
       hideLoading();
@@ -8116,6 +8121,118 @@
       showNextZeroBalanceDefaultPrompt();
     }
   }
+
+  // =====================================================================
+  // --- TIER 3: SILENT FRONTEND CRASH LOGGER (PHASE 4, MAX 3/SESSION) ---
+  // =====================================================================
+  const CLIENT_ERR_COUNT_KEY = 'ledger_client_err_count';
+  const CLIENT_ERR_SIGS_KEY = 'ledger_client_err_sigs';
+  const CLIENT_ERR_MAX_PER_SESSION = 3;
+  let memClientErrCount = 0;
+  let memClientErrSigs = [];
+
+  function getActiveScreenLabel() {
+    const bulkModal = document.getElementById('bulkEntryModal');
+    if (bulkModal && bulkModal.style.display === 'flex') return 'Bulk Entry Modal';
+    const editModal = document.getElementById('editModal');
+    if (editModal && editModal.style.display === 'flex') return 'Edit Tx Modal';
+    const profModal = document.getElementById('editCustomerModal');
+    if (profModal && profModal.style.display === 'flex') return 'Edit Profile Modal';
+
+    const active = document.querySelector('.screen.active');
+    const labels = {
+      'screen-dashboard': 'Dashboard',
+      'screen-customers': 'Customers',
+      'screen-view': 'Ledger',
+      'screen-enter': 'Add Entry',
+      'screen-settle': 'Smart Settle',
+      'screen-archive': 'History',
+      'screen-admin': 'Admin Panel'
+    };
+    return (active && labels[active.id]) ? labels[active.id] : 'App';
+  }
+
+  function getCompactDeviceLabel() {
+    const ua = navigator.userAgent || '';
+    const osMatch = ua.match(/Android\s[\d.]+|iPhone OS\s[\d_]+|Windows NT\s[\d.]+|Mac OS X\s[\d_]+/i);
+    const brMatch = ua.match(/(Chrome|Edg|Firefox|Safari)\/[\d.]+/i);
+    const os = osMatch ? osMatch[0].replace(/_/g, '.') : 'Unknown OS';
+    const br = brMatch ? brMatch[0].split('.')[0] : '';
+    return br ? `${os} / ${br}` : os;
+  }
+
+  function reportClientError(contextLabel, errorObjOrMsg, sourceInfo = '') {
+    try {
+      if (!navigator.onLine || !currentUserEmail) return;
+
+      let msg = '';
+      let stack = '';
+      if (errorObjOrMsg instanceof Error) {
+        msg = errorObjOrMsg.message || errorObjOrMsg.toString();
+        stack = errorObjOrMsg.stack || '';
+      } else if (typeof errorObjOrMsg === 'string') {
+        msg = errorObjOrMsg;
+      } else if (errorObjOrMsg && typeof errorObjOrMsg === 'object') {
+        msg = errorObjOrMsg.message || JSON.stringify(errorObjOrMsg);
+        stack = errorObjOrMsg.stack || '';
+      }
+
+      msg = (msg || 'Unknown error').toString().trim();
+      // Ignore noisy non-actionable browser warnings
+      if (!msg || msg === 'Script error.' || msg.includes('ResizeObserver loop')) return;
+
+      // Enforce session cap (max 3) & deduplicate identical errors
+      let count = memClientErrCount;
+      let sigs = memClientErrSigs;
+      try {
+        count = parseInt(sessionStorage.getItem(CLIENT_ERR_COUNT_KEY) || '0', 10) || 0;
+        sigs = JSON.parse(sessionStorage.getItem(CLIENT_ERR_SIGS_KEY) || '[]');
+        if (!Array.isArray(sigs)) sigs = [];
+      } catch (e) {}
+
+      if (count >= CLIENT_ERR_MAX_PER_SESSION) return;
+      const sig = `${contextLabel}|${msg.substring(0, 120)}`;
+      if (sigs.includes(sig)) return;
+
+      count++;
+      sigs.push(sig);
+      memClientErrCount = count;
+      memClientErrSigs = sigs;
+      try {
+        sessionStorage.setItem(CLIENT_ERR_COUNT_KEY, String(count));
+        sessionStorage.setItem(CLIENT_ERR_SIGS_KEY, JSON.stringify(sigs));
+      } catch (e) {}
+
+      const payload = {
+        userEmail: currentUserEmail,
+        screen: getActiveScreenLabel(),
+        context: (contextLabel || 'window.error').toString().substring(0, 80),
+        message: msg.substring(0, 400),
+        source: (sourceInfo || '').toString().substring(0, 160),
+        device: getCompactDeviceLabel(),
+        stack: stack.toString().substring(0, 800)
+      };
+
+      // Fire-and-forget background POST (zero spinner, zero toast, never awaits)
+      fetch(API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action: 'logClientError', payload })
+      }).catch(() => {});
+    } catch (ignore) {}
+  }
+
+  window.addEventListener('error', (event) => {
+    const src = event.filename
+      ? `${event.filename.split('/').pop()}:${event.lineno || 0}:${event.colno || 0}`
+      : '';
+    reportClientError('window.onerror', event.error || event.message, src);
+  });
+
+  window.addEventListener('unhandledrejection', (event) => {
+    reportClientError('unhandledrejection', event.reason || 'Unhandled promise rejection');
+  });
   
 </script>
 </body>
