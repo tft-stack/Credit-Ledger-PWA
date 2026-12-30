@@ -7623,9 +7623,10 @@
 
     const mode = getPresenceStatusMode();
     const myEmail = (currentUserEmail || '').toLowerCase().trim();
-    const isAdminViewer = !!(currentUserPermissions && (currentUserPermissions.role || '').toLowerCase() === 'admin'); // <--- UPDATED
+    const isAdminViewer = !!(currentUserPermissions && (currentUserPermissions.role || '').toLowerCase() === 'admin');
+    const users = (mode === 'online') ? getDisplayOnlineUsers() : []; // <--- UPDATED
     const statusHeaderMap = {
-      online:      { dot: '#4caf50', text: 'Online' },
+      online:      { dot: '#4caf50', text: `ONLINE (${users.length})` }, // <--- UPDATED
       offline:     { dot: '#d32f2f', text: 'Offline — Saved Data' },
       unreachable: { dot: '#ed6c02', text: 'No Signal — Saved Data' }
     };
@@ -7637,14 +7638,16 @@
 
     let bodyHtml = '';
     if (mode === 'online') {
-      const users = getDisplayOnlineUsers();
       const elapsedSec = lastPresenceSyncAt ? Math.floor((Date.now() - lastPresenceSyncAt) / 1000) : 0;
       const rows = users.map(u => {
         const isSelf = (u.email || '').toLowerCase() === myEmail;
         const bg = getPresenceColor(u.email);
         const init = escapePresenceHtml(u.initial || (u.name || '?').charAt(0).toUpperCase());
-        const ageText = isSelf ? 'Active now' : formatPresenceAge((Number(u.lastSeenSec) || 0) + elapsedSec);
-        const roleHtml = (isAdminViewer && u.role) // <--- UPDATED
+        const ageText = isSelf ? '' : formatPresenceAge((Number(u.lastSeenSec) || 0) + elapsedSec); // <--- UPDATED
+        const ageHtml = (ageText && ageText !== 'Active now')
+          ? `<span style="font-size:10px; color:#2e7d32; font-weight:600; white-space:nowrap;">${ageText}</span>`
+          : '';
+        const roleHtml = (isAdminViewer && u.role)
           ? `<div style="font-size:10px; color:var(--text-muted);">${escapePresenceHtml(u.role)}</div>`
           : '';
         return `
@@ -7656,19 +7659,21 @@
               </div>
               ${roleHtml}
             </div>
-            <span style="font-size:10px; color:#2e7d32; font-weight:600; white-space:nowrap;">${ageText}</span>
+            ${ageHtml}
           </div>`;
       }).join('');
-      bodyHtml = `
-        <div style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-top:2px;">Active Now (${users.length})</div>
-        <div>${rows}</div>`;
+      bodyHtml = `<div>${rows}</div>`; // <--- UPDATED (removed ACTIVE NOW heading)
     } else {
-      bodyHtml = `<div style="font-size:12px; color:var(--text-muted); line-height:1.4; padding:4px 0;">Showing saved local data. Go online to make changes</div>`; // <--- UPDATED
+      bodyHtml = `<div style="font-size:12px; color:var(--text-muted); line-height:1.4; padding:4px 0;">Showing saved local data. Go online to make changes</div>`;
     }
 
+    const headerBorder = (mode === 'online')
+      ? 'padding-bottom:6px; border-bottom:1px solid var(--border-light);'
+      : '';
+
     popup.innerHTML = `
-      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-        <div style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text-main);">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; ${headerBorder}">
+        <div style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text-main); letter-spacing:0.3px;">
           <span style="width:8px; height:8px; border-radius:50%; background:${sh.dot}; display:inline-block;"></span>
           <span>${sh.text}</span>
         </div>
