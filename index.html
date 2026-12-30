@@ -1425,7 +1425,11 @@
       </select>
 
       <div style="background: var(--bg-color); border: 1px solid var(--border-light); border-radius: 8px; padding: 12px; margin-bottom: 14px;">
-        <div style="font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px;">Section Access Permissions</div>
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px;">
+          <div style="font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase;">Section Access Permissions</div>
+          <span id="adminUserResetDefaultsBtn" onclick="handleAdminUserRoleChange(true)" style="font-size: 11px; font-weight: bold; color: #007bff; cursor: pointer; user-select: none;">Reset</span>
+        </div>
+        <div id="adminUserPresetNote" style="font-size: 11px; color: var(--text-light); margin-bottom: 10px; line-height: 1.35;"></div>
 
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
           <div>
@@ -8034,7 +8038,7 @@
   const ROLE_PERMISSION_PRESETS = {
     Admin:    { cust: 'Full', ledger: 'Full', settle: 'Full', dash: 'Yes', hist: 'Yes' },
     Manager:  { cust: 'Full', ledger: 'Full', settle: 'No',   dash: 'Yes', hist: 'Yes' },
-    Employee: { cust: 'View', ledger: 'Full', settle: 'No',   dash: 'No',  hist: 'No'  },
+    Employee: { cust: 'Full', ledger: 'Full', settle: 'No',   dash: 'No',  hist: 'Yes' },
     Viewer:   { cust: 'No',   ledger: 'View', settle: 'No',   dash: 'No',  hist: 'No'  }
   };
 
@@ -8152,15 +8156,16 @@
   function handleAdminUserRoleChange(applyPreset = false) {
     const role = document.getElementById('adminUserRoleInput').value;
     const isAdmin = (role === 'Admin');
-    const isNewUser = !document.getElementById('adminUserOriginalEmail').value;
 
     const custEl = document.getElementById('adminUserCustAccess');
     const ledEl = document.getElementById('adminUserLedgerAccess');
     const setEl = document.getElementById('adminUserSettleAccess');
     const dashEl = document.getElementById('adminUserDashAccess');
     const histEl = document.getElementById('adminUserHistAccess');
+    const noteEl = document.getElementById('adminUserPresetNote');
+    const resetBtn = document.getElementById('adminUserResetDefaultsBtn');
 
-    if (isAdmin || (applyPreset && isNewUser && ROLE_PERMISSION_PRESETS[role])) {
+    if (isAdmin || (applyPreset && ROLE_PERMISSION_PRESETS[role])) {
       const p = ROLE_PERMISSION_PRESETS[role] || ROLE_PERMISSION_PRESETS.Admin;
       custEl.value = p.cust;
       ledEl.value = p.ledger;
@@ -8173,6 +8178,21 @@
       el.disabled = isAdmin;
       el.style.opacity = isAdmin ? '0.6' : '1';
     });
+
+    if (resetBtn) {
+      resetBtn.style.display = (!isAdmin && ROLE_PERMISSION_PRESETS[role]) ? 'inline' : 'none';
+    }
+    if (noteEl) {
+      if (isAdmin) {
+        noteEl.innerText = 'Admin gets Full / Yes access. Use Manager or Employee to customize individual permissions.';
+      } else if (applyPreset && ROLE_PERMISSION_PRESETS[role]) {
+        noteEl.innerText = `Defaults applied for ${role} — modify any permission below if needed.`;
+      } else if (ROLE_PERMISSION_PRESETS[role]) {
+        noteEl.innerText = `Adjust any permission below, or tap Reset to apply ${role} defaults.`;
+      } else {
+        noteEl.innerText = 'Adjust any permission below, or pick a standard role to apply defaults.';
+      }
+    }
   }
 
   function openAdminUserModal(email = '') {
@@ -8191,10 +8211,20 @@
     emailInp.value = existing ? existing.email : '';
     document.getElementById('adminUserNameInput').value = existing ? existing.name : '';
 
-    const targetRole = existing ? existing.role : 'Employee';
-    // Ensure custom role names don't break select dropdown
+    // Clean up any temporary legacy role option from a previous edit
+    const legacyOpt = roleInp.querySelector('option[data-legacy="true"]');
+    if (legacyOpt) legacyOpt.remove();
+
+    const targetRole = existing ? existing.role : 'Viewer';
     const hasOpt = Array.from(roleInp.options).some(o => o.value === targetRole);
-    roleInp.value = hasOpt ? targetRole : 'Employee';
+    if (!hasOpt && targetRole) {
+      const opt = document.createElement('option');
+      opt.value = targetRole;
+      opt.textContent = targetRole;
+      opt.setAttribute('data-legacy', 'true');
+      roleInp.appendChild(opt);
+    }
+    roleInp.value = targetRole;
 
     emailInp.disabled = !!isSelf;
     emailInp.style.opacity = isSelf ? '0.6' : '1';
