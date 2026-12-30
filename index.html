@@ -3016,8 +3016,6 @@
 
     let blurClass = (typeof isPrivacyEnabled !== 'undefined' && !isPrivacyEnabled) ? 'privacy-blur revealed' : 'privacy-blur';
     
-    const totalBlurClass = isTotalPendingRevealed ? 'total-pending-blur revealed' : 'total-pending-blur';
-    if (totalElem) totalElem.innerHTML = `<span class="${totalBlurClass}">₹${totalOutstanding.toLocaleString('en-IN')}</span>`;
     if (yestElem) yestElem.innerHTML = `<span class="${blurClass}">₹${(yestColl).toLocaleString('en-IN')}</span>`;
     if (todaySaleElem) todaySaleElem.innerHTML = `<span class="${blurClass}">₹${(todaySale).toLocaleString('en-IN')}</span>`;
     if (yesterdaySaleElem) yesterdaySaleElem.innerHTML = `<span class="${blurClass}">₹${(yestSale).toLocaleString('en-IN')}</span>`;
@@ -3126,9 +3124,10 @@
     let totalOutstanding = 0;
     allActiveCustomers.forEach(c => totalOutstanding += c.balance);
 
-    if (totalElem) totalElem.innerHTML = `<span class="${blurClass}">₹${totalOutstanding.toLocaleString('en-IN')}</span>`;
-    if (countElem) countElem.innerText = `${allActiveCustomers.length} Unique Customers`;
-    if (txCountElem) txCountElem.innerText = `${activeTxCount} Active Transactions`;
+    const totalBlurClass = (typeof isTotalPendingRevealed !== 'undefined' && isTotalPendingRevealed)? 'total-pending-blur revealed' : 'total-pending-blur';
+     if (totalElem) totalElem.innerHTML = `<span class="${totalBlurClass}">₹${totalOutstanding.toLocaleString('en-IN')}</span>`;
+     if (countElem) countElem.innerText = `${allActiveCustomers.length} Unique Customers`;
+     if (txCountElem) txCountElem.innerText = `${activeTxCount} Active Transactions`;
 
     // Defaulted Accounts Card Totals
     const defaultedCustomers = currentDashboardData.filter(cust => cust.isDefaulted);
