@@ -270,6 +270,108 @@
     .ledger-cell { flex: 1; padding: 0 6px; display: flex; flex-direction: column; }
     .ledger-cell-left { border-right: 1px dashed var(--border-color); }
     .ledger-cell-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+
+    /* Compact Header Presence Pill & Popover */
+    .presence-center {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 0 8px;
+      min-width: 0;
+    }
+    .presence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 9px 0 8px;
+      border-radius: 999px;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      user-select: none;
+      max-width: 100%;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.08);
+      transition: background 0.2s, border-color 0.2s, color 0.2s;
+    }
+    .presence-pill:active { transform: scale(0.96); }
+    .presence-pill.offline {
+      background: rgba(211, 47, 47, 0.14);
+      border-color: rgba(211, 47, 47, 0.45);
+      color: #c62828;
+    }
+    [data-theme="dark"] .presence-pill.offline { color: #ff8a80; }
+    .presence-pill.unreachable {
+      background: rgba(237, 108, 2, 0.14);
+      border-color: rgba(237, 108, 2, 0.45);
+      color: #e65100;
+    }
+    [data-theme="dark"] .presence-pill.unreachable { color: #ffb74d; }
+    .presence-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: #4caf50;
+    }
+    .presence-pill.offline .presence-dot { background: #d32f2f; }
+    .presence-pill.unreachable .presence-dot { background: #ed6c02; }
+    .presence-avatars {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .presence-avatar {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: #fff;
+      border: 2px solid var(--card-bg);
+      margin-left: -6px;
+      flex-shrink: 0;
+    }
+    .presence-avatar:first-child { margin-left: 0; }
+    .presence-more {
+      min-width: 22px;
+      height: 22px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--pill-bg);
+      color: var(--pill-text);
+      border: 2px solid var(--card-bg);
+      font-size: 9px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-left: -6px;
+      flex-shrink: 0;
+    }
+    .presence-popup {
+      display: none;
+      position: absolute;
+      top: 58px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(260px, calc(100vw - 32px));
+      background: var(--card-bg);
+      border: 1px solid var(--border-light);
+      border-radius: 12px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+      padding: 12px;
+      z-index: 2000;
+      flex-direction: column;
+      gap: 8px;
+    }
     
   </style>
 
@@ -322,7 +424,7 @@
 <div id="app-container">
 
   <div id="app-header">
-    <div style="position: relative;">
+    <div style="position: relative; flex-shrink: 0;">
       <img id="profileIcon" src="" alt="Profile" style="width: 38px; height: 38px; border-radius: 50%; cursor: pointer; border: 2px solid var(--border-color); object-fit: cover; display: block;" onclick="toggleProfilePopup()">
       <div id="profilePopup" style="display: none; position: absolute; top: 48px; left: 0; background: var(--card-bg); padding: 16px; border-radius: 12px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 2000; min-width: 220px; border: 1px solid var(--border-light); flex-direction: column;">
         <div style="font-weight: bold; font-size: 16px; color: var(--text-main); margin-bottom: 4px;" id="profileName">Name</div>
@@ -332,10 +434,22 @@
         <button class="btn btn-outline-red btn-sm" style="width: 100%; padding: 8px; font-size: 13px;" onclick="logout()">🚪 Sign Out</button>
       </div>
     </div>
-    <div style="display: flex; align-items: center; gap: 14px;">
+
+    <!-- COMPACT ONLINE PRESENCE PILL -->
+    <div class="presence-center no-print">
+      <div id="presencePill" class="presence-pill" onclick="togglePresencePopup()" title="Connection & active users">
+        <span class="presence-dot"></span>
+        <span id="presencePillContent" style="display: inline-flex; align-items: center;"></span>
+      </div>
+    </div>
+
+    <div style="display: flex; align-items: center; gap: 14px; flex-shrink: 0;">
       <div id="adminGearBtn" onclick="navToAdmin()" style="display: none; font-size: 22px; cursor: pointer; user-select: none; transition: transform 0.2s;" title="Admin Panel">⚙️</div>
       <div id="themeToggleBtn" onclick="toggleTheme()" style="font-size: 24px; cursor: pointer; user-select: none; transition: transform 0.2s;">🌙</div>
     </div>
+
+    <!-- PRESENCE DROPDOWN POPOVER -->
+    <div id="presencePopup" class="presence-popup no-print"></div>
   </div>
 
   <div id="offlineBanner" class="no-print" style="display: none; background: #fff3cd; color: #856404; border-bottom: 1px solid #ffeeba; padding: 6px 12px; font-size: 12px; font-weight: bold; text-align: center;">
@@ -1768,6 +1882,7 @@
   }
 
   function showUnauthorizedModal(email) {
+    stopPresenceTracking();
     localStorage.removeItem('ledgerSession');
     localStorage.removeItem('userPermissions');
     localStorage.removeItem('ledgerInitData');
@@ -1788,15 +1903,33 @@
     }
   }
   
-  function logout() {
+  async function logout() {
+    const emailToClear = currentUserEmail;
+    stopPresenceTracking();
+    if (emailToClear && navigator.onLine) {
+      try {
+        await Promise.race([
+          fetch(API_URL, {
+            method: 'POST',
+            redirect: 'follow',
+            keepalive: true,
+            headers: { 'Content-Type': 'text/plain' },
+            body: JSON.stringify({ action: 'clearPresence', payload: { userEmail: emailToClear } })
+          }),
+          new Promise(res => setTimeout(res, 350))
+        ]);
+      } catch (e) {}
+    }
     localStorage.removeItem('ledgerSession');
     localStorage.removeItem('userPermissions');
     localStorage.removeItem('ledgerInitData');
     localStorage.removeItem('recentCustomers');
-    location.reload(); 
+    location.reload();
   }
 
   function toggleProfilePopup() {
+    const presencePopup = document.getElementById('presencePopup');
+    if (presencePopup) presencePopup.style.display = 'none';
     const popup = document.getElementById('profilePopup');
     popup.style.display = popup.style.display === 'none' ? 'flex' : 'none';
   }
@@ -1807,6 +1940,11 @@
     if (popup && popup.style.display === 'flex' && !popup.contains(event.target) && event.target !== icon) {
       popup.style.display = 'none';
     }
+    const pPopup = document.getElementById('presencePopup');
+    const pPill = document.getElementById('presencePill');
+    if (pPopup && pPopup.style.display === 'flex' && !pPopup.contains(event.target) && (!pPill || !pPill.contains(event.target))) {
+      pPopup.style.display = 'none';
+    }
   });
 
   function initializeApp() {
@@ -1816,6 +1954,7 @@
     document.getElementById('profileEmail').innerText = currentUserEmail;
     
     updateOnlineStatus();
+    startPresenceTracking();
 
     const fpConfig = { disableMobile: true, dateFormat: "Y-m-d" };
     if (!entryDatePicker) entryDatePicker = flatpickr("#entryDate", { ...fpConfig, defaultDate: "today" });
@@ -1911,17 +2050,37 @@
   // UPDATED: Automatically attaches userEmail to every GET request
   async function apiGet(action, params = {}) {
     const query = new URLSearchParams({ action, userEmail: currentUserEmail, ...params }).toString();
-    const response = await fetch(`${API_URL}?${query}`, { method: 'GET', redirect: 'follow' });
-    return await response.json();
+    let response;
+    try {
+      response = await fetch(`${API_URL}?${query}`, { method: 'GET', redirect: 'follow' });
+    } catch (netErr) {
+      handlePresenceNetworkFailure();
+      throw netErr;
+    }
+    const data = await response.json();
+    if (data && data.status !== 'unauthorized') {
+      handlePresenceSuccess(data.onlineUsers);
+    }
+    return data;
   }
 
   async function apiPost(action, payload = {}) {
-    payload.userEmail = currentUserEmail; 
-    const response = await fetch(API_URL, {
-      method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain' },
-      body: JSON.stringify({ action, payload })
-    });
-    return await response.json();
+    payload.userEmail = currentUserEmail;
+    let response;
+    try {
+      response = await fetch(API_URL, {
+        method: 'POST', redirect: 'follow', headers: { 'Content-Type': 'text/plain' },
+        body: JSON.stringify({ action, payload })
+      });
+    } catch (netErr) {
+      handlePresenceNetworkFailure();
+      throw netErr;
+    }
+    const data = await response.json();
+    if (data && data.status !== 'unauthorized') {
+      handlePresenceSuccess(data.onlineUsers);
+    }
+    return data;
   }
 
   function populateInitialUI(data) {
@@ -7337,18 +7496,338 @@
     }
   };
 
-  function updateOnlineStatus() {
-    const banner = document.getElementById('offlineBanner');
-    if (banner) {
-      banner.style.display = navigator.onLine ? 'none' : 'block';
+// =====================================================================
+  // --- COMPACT HEADER PRESENCE & 3-MIN SMART HEARTBEAT ENGINE ---
+  // =====================================================================
+  const PRESENCE_INTERVAL_MS = 3 * 60 * 1000; // 3 minutes
+  const PRESENCE_IDLE_MS = 10 * 60 * 1000;    // Pause after 10 min inactivity
+  const PRESENCE_COLORS = ['#1976d2', '#2e7d32', '#7b1fa2', '#e65100', '#00838f', '#c2185b'];
+
+  let presenceOnlineUsers = [];
+  let isServerUnreachable = false;
+  let lastPresenceSyncAt = 0;
+  let lastPresenceRenderSig = '';
+  let presenceTimerId = null;
+  let isPresencePingInFlight = false;
+  let isPresenceIdlePaused = false;
+  let lastUserActivityAt = Date.now();
+  let presenceListenersBound = false;
+
+  function escapePresenceHtml(str) {
+    return (str === undefined || str === null ? '' : str.toString())
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function getPresenceColor(email) {
+    const s = (email || '').toLowerCase();
+    let hash = 0;
+    for (let i = 0; i < s.length; i++) hash = ((hash << 5) - hash) + s.charCodeAt(i);
+    return PRESENCE_COLORS[Math.abs(hash) % PRESENCE_COLORS.length];
+  }
+
+  function formatPresenceAge(sec) {
+    const s = Math.max(0, Number(sec) || 0);
+    if (s < 60) return 'Active now';
+    const m = Math.floor(s / 60);
+    return `${m}m ago`;
+  }
+
+  function formatLastLocalSyncLabel() {
+    const ts = parseInt(localStorage.getItem('lastLedgerSnapshotAt') || '0', 10);
+    if (!ts) return 'Not synced yet';
+    const diffMin = Math.floor((Date.now() - ts) / 60000);
+    if (diffMin < 1) return 'Just now';
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const d = new Date(ts);
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function getPresenceStatusMode() {
+    if (!navigator.onLine) return 'offline';
+    if (isServerUnreachable) return 'unreachable';
+    return 'online';
+  }
+
+  function getDisplayOnlineUsers() {
+    const myEmail = (currentUserEmail || '').toLowerCase().trim();
+    const list = Array.isArray(presenceOnlineUsers) ? [...presenceOnlineUsers] : [];
+    // Ensure caller always appears first if online and list hasn't returned yet
+    if (myEmail && !list.some(u => (u.email || '').toLowerCase() === myEmail)) {
+      list.push({
+        email: myEmail,
+        name: currentUserName || myEmail.split('@')[0],
+        role: (currentUserPermissions && currentUserPermissions.role) || '',
+        initial: (currentUserName || myEmail).trim().charAt(0).toUpperCase() || '?',
+        ts: Date.now(),
+        lastSeenSec: 0
+      });
+    }
+    list.sort((a, b) => {
+      const aSelf = (a.email || '').toLowerCase() === myEmail ? 0 : 1;
+      const bSelf = (b.email || '').toLowerCase() === myEmail ? 0 : 1;
+      if (aSelf !== bSelf) return aSelf - bSelf;
+      return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
+    });
+    return list;
+  }
+
+  function renderPresencePill() {
+    const pill = document.getElementById('presencePill');
+    const content = document.getElementById('presencePillContent');
+    if (!pill || !content) return;
+
+    const mode = getPresenceStatusMode();
+    const users = mode === 'online' ? getDisplayOnlineUsers() : [];
+    const sig = mode + '|' + users.map(u => `${u.email}:${u.initial}:${u.name}`).join(',');
+    if (sig === lastPresenceRenderSig) return;
+    lastPresenceRenderSig = sig;
+
+    pill.classList.remove('offline', 'unreachable');
+
+    if (mode === 'offline') {
+      pill.classList.add('offline');
+      content.innerHTML = '<span>Offline</span>';
+    } else if (mode === 'unreachable') {
+      pill.classList.add('unreachable');
+      content.innerHTML = '<span>No Signal</span>';
+    } else {
+      const maxShown = 3;
+      const shown = users.slice(0, maxShown);
+      const extra = users.length - maxShown;
+      let avatarsHtml = '<span class="presence-avatars">';
+      shown.forEach(u => {
+        const bg = getPresenceColor(u.email);
+        const init = escapePresenceHtml(u.initial || (u.name || '?').charAt(0).toUpperCase());
+        avatarsHtml += `<span class="presence-avatar" style="background:${bg};">${init}</span>`;
+      });
+      if (extra > 0) {
+        avatarsHtml += `<span class="presence-more">+${extra}</span>`;
+      }
+      avatarsHtml += '</span>';
+      content.innerHTML = avatarsHtml;
+    }
+
+    const popup = document.getElementById('presencePopup');
+    if (popup && popup.style.display === 'flex') {
+      renderPresencePopupContent();
     }
   }
 
+  function renderPresencePopupContent() {
+    const popup = document.getElementById('presencePopup');
+    if (!popup) return;
+
+    const mode = getPresenceStatusMode();
+    const myEmail = (currentUserEmail || '').toLowerCase().trim();
+    const statusHeaderMap = {
+      online:      { dot: '#4caf50', text: 'Online' },
+      offline:     { dot: '#d32f2f', text: 'Offline — Saved Data' },
+      unreachable: { dot: '#ed6c02', text: 'No Signal — Saved Data' }
+    };
+    const sh = statusHeaderMap[mode];
+
+    const refreshBtn = navigator.onLine
+      ? `<button type="button" onclick="sendPresencePing(true)" style="background: var(--pill-bg); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 6px; padding: 3px 8px; font-size: 11px; font-weight: 700; cursor: pointer;">↻</button>`
+      : '';
+
+    let bodyHtml = '';
+    if (mode === 'online') {
+      const users = getDisplayOnlineUsers();
+      const elapsedSec = lastPresenceSyncAt ? Math.floor((Date.now() - lastPresenceSyncAt) / 1000) : 0;
+      const rows = users.map(u => {
+        const isSelf = (u.email || '').toLowerCase() === myEmail;
+        const bg = getPresenceColor(u.email);
+        const init = escapePresenceHtml(u.initial || (u.name || '?').charAt(0).toUpperCase());
+        const ageText = isSelf ? 'Active now' : formatPresenceAge((Number(u.lastSeenSec) || 0) + elapsedSec);
+        return `
+          <div style="display:flex; align-items:center; gap:8px; padding:5px 0; border-bottom:1px solid var(--border-light);">
+            <span style="width:26px; height:26px; border-radius:50%; background:${bg}; color:#fff; font-size:11px; font-weight:700; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">${init}</span>
+            <div style="flex:1; min-width:0;">
+              <div style="font-size:13px; font-weight:700; color:var(--text-main); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
+                ${escapePresenceHtml(u.name)}${isSelf ? ' <span style="font-size:10px; color:#007bff;">(You)</span>' : ''}
+              </div>
+              <div style="font-size:10px; color:var(--text-muted);">${escapePresenceHtml(u.role || 'User')}</div>
+            </div>
+            <span style="font-size:10px; color:#2e7d32; font-weight:600; white-space:nowrap;">${ageText}</span>
+          </div>`;
+      }).join('');
+      bodyHtml = `
+        <div style="font-size:10px; font-weight:700; color:var(--text-muted); text-transform:uppercase; margin-top:2px;">Active Now (${users.length})</div>
+        <div>${rows}</div>`;
+    } else {
+      bodyHtml = `<div style="font-size:12px; color:var(--text-muted); line-height:1.4; padding:4px 0;">Showing saved local data. Changes need internet to save.</div>`;
+    }
+
+    popup.innerHTML = `
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+        <div style="display:inline-flex; align-items:center; gap:6px; font-size:12px; font-weight:700; color:var(--text-main);">
+          <span style="width:8px; height:8px; border-radius:50%; background:${sh.dot}; display:inline-block;"></span>
+          <span>${sh.text}</span>
+        </div>
+        ${refreshBtn}
+      </div>
+      ${bodyHtml}
+      <div style="font-size:10px; color:var(--text-light); text-align:right; margin-top:2px;">
+        Local data synced: ${formatLastLocalSyncLabel()}
+      </div>`;
+  }
+
+  function togglePresencePopup() {
+    const profilePopup = document.getElementById('profilePopup');
+    if (profilePopup) profilePopup.style.display = 'none';
+    const popup = document.getElementById('presencePopup');
+    if (!popup) return;
+    if (popup.style.display === 'flex') {
+      popup.style.display = 'none';
+    } else {
+      renderPresencePopupContent();
+      popup.style.display = 'flex';
+    }
+  }
+
+  function scheduleNextPresencePing(delayMs = PRESENCE_INTERVAL_MS) {
+    if (presenceTimerId) {
+      clearTimeout(presenceTimerId);
+      presenceTimerId = null;
+    }
+    if (!currentUserEmail || !navigator.onLine || document.visibilityState !== 'visible') return;
+    presenceTimerId = setTimeout(runScheduledPresencePing, Math.max(5000, delayMs));
+  }
+
+  function handlePresenceSuccess(onlineUsers) {
+    isServerUnreachable = false;
+    lastPresenceSyncAt = Date.now();
+    if (Array.isArray(onlineUsers)) {
+      presenceOnlineUsers = onlineUsers;
+    }
+    renderPresencePill();
+    scheduleNextPresencePing(PRESENCE_INTERVAL_MS);
+  }
+
+  function handlePresenceNetworkFailure() {
+    if (navigator.onLine) {
+      isServerUnreachable = true;
+    }
+    renderPresencePill();
+  }
+
+  async function sendPresencePing(isManual = false) {
+    if (!currentUserEmail || !navigator.onLine || isPresencePingInFlight) return;
+    isPresencePingInFlight = true;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+    try {
+      const query = new URLSearchParams({ action: 'pingPresence', userEmail: currentUserEmail }).toString();
+      const response = await fetch(`${API_URL}?${query}`, {
+        method: 'GET',
+        redirect: 'follow',
+        signal: controller.signal
+      });
+      const data = await response.json();
+      if (data && data.status === 'unauthorized') {
+        showUnauthorizedModal(currentUserEmail);
+        return;
+      }
+      if (data && data.status === 'success') {
+        handlePresenceSuccess(data.onlineUsers);
+        if (isManual) showToast('Online status refreshed.', 'success');
+      }
+    } catch (e) {
+      handlePresenceNetworkFailure();
+      scheduleNextPresencePing(PRESENCE_INTERVAL_MS); // Wait full 3 min; no retry spam
+    } finally {
+      clearTimeout(timeoutId);
+      isPresencePingInFlight = false;
+    }
+  }
+
+  function runScheduledPresencePing() {
+    presenceTimerId = null;
+    if (!currentUserEmail || !navigator.onLine || document.visibilityState !== 'visible') return;
+    if (Date.now() - lastUserActivityAt > PRESENCE_IDLE_MS) {
+      isPresenceIdlePaused = true; // Pause while phone sits untouched
+      return;
+    }
+    sendPresencePing(false);
+  }
+
+  function onUserPresenceActivity() {
+    const now = Date.now();
+    if (now - lastUserActivityAt < 10000 && !isPresenceIdlePaused) return; // Throttle to 10s
+    lastUserActivityAt = now;
+    if (isPresenceIdlePaused) {
+      isPresenceIdlePaused = false;
+      if (navigator.onLine && document.visibilityState === 'visible') {
+        if (now - lastPresenceSyncAt >= PRESENCE_INTERVAL_MS) sendPresencePing(false);
+        else scheduleNextPresencePing(PRESENCE_INTERVAL_MS - (now - lastPresenceSyncAt));
+      }
+    }
+  }
+
+  function startPresenceTracking() {
+    if (!presenceListenersBound) {
+      presenceListenersBound = true;
+      ['pointerdown', 'keydown', 'scroll'].forEach(ev => {
+        document.addEventListener(ev, onUserPresenceActivity, { passive: true });
+      });
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') {
+          lastUserActivityAt = Date.now();
+          isPresenceIdlePaused = false;
+          if (!navigator.onLine || !currentUserEmail) {
+            renderPresencePill();
+            return;
+          }
+          const elapsed = Date.now() - lastPresenceSyncAt;
+          if (elapsed >= PRESENCE_INTERVAL_MS) {
+            sendPresencePing(false);
+          } else {
+            scheduleNextPresencePing(PRESENCE_INTERVAL_MS - elapsed);
+          }
+        } else if (presenceTimerId) {
+          clearTimeout(presenceTimerId);
+          presenceTimerId = null;
+        }
+      });
+    }
+    lastUserActivityAt = Date.now();
+    isPresenceIdlePaused = false;
+    renderPresencePill();
+    // Initial startup calls (getInitialData / loadDashboardData) already piggyback presence
+    scheduleNextPresencePing(PRESENCE_INTERVAL_MS);
+  }
+
+  function stopPresenceTracking() {
+    if (presenceTimerId) {
+      clearTimeout(presenceTimerId);
+      presenceTimerId = null;
+    }
+    presenceOnlineUsers = [];
+    lastPresenceRenderSig = '';
+  }
+
+  function updateOnlineStatus() {
+    if (!navigator.onLine) {
+      isServerUnreachable = false;
+      if (presenceTimerId) {
+        clearTimeout(presenceTimerId);
+        presenceTimerId = null;
+      }
+    }
+    renderPresencePill();
+  }
+
   window.addEventListener('online', () => {
+    isServerUnreachable = false;
     updateOnlineStatus();
     showToast("Back online — syncing latest data...", "success");
     loadDashboardData(true);
     syncAllLedgersSnapshot(true);
+    scheduleNextPresencePing(PRESENCE_INTERVAL_MS);
   });
 
   window.addEventListener('offline', () => {
