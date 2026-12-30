@@ -1081,12 +1081,26 @@
       <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
         <div>
           <h2 style="margin: 0;">⚙️ Admin Panel</h2>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Master Fruits & Voice Aliases</div>
+          <div id="adminPanelSubtitle" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Master Fruits &amp; Voice Aliases</div>
         </div>
-        <button class="btn btn-blue btn-sm" style="flex: none; padding: 8px 14px; border-radius: 8px; font-size: 13px;" onclick="openAdminFruitModal()">+ Add Fruit</button>
+        <button id="adminAddFruitHeaderBtn" class="btn btn-blue btn-sm" style="flex: none; padding: 8px 14px; border-radius: 8px; font-size: 13px;" onclick="openAdminFruitModal()">+ Add Fruit</button>
+        <button id="adminRefreshLogsBtn" onclick="loadAuditLogs(true)" style="display: none; background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 50%; width: 36px; height: 36px; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0;" title="Flush &amp; Refresh Activity Log">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="23 4 23 10 17 10"></polyline>
+            <polyline points="1 20 1 14 7 14"></polyline>
+            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+          </svg>
+        </button>
       </div>
 
-      <div style="margin-top: 12px;">
+      <!-- 2-TAB SWITCHER -->
+      <div style="display: flex; gap: 6px; background: var(--pill-bg); padding: 4px; border-radius: 10px; margin-top: 12px; border: 1px solid var(--border-light);">
+        <button type="button" id="adminTabBtn-fruits" onclick="switchAdminTab('fruits')" style="flex: 1; padding: 8px 6px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: #007bff; color: #fff; transition: 0.2s;">🍎 Master Fruits</button>
+        <button type="button" id="adminTabBtn-logs" onclick="switchAdminTab('logs')" style="flex: 1; padding: 8px 6px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: transparent; color: var(--pill-text); transition: 0.2s;">📜 Activity Log</button>
+      </div>
+
+      <!-- TAB 1 CONTROLS: MASTER FRUITS -->
+      <div id="adminFruitsControls" style="margin-top: 12px;">
         <input type="text" id="adminFruitSearch" placeholder="🔍 Filter fruits or aliases..." oninput="renderAdminFruitsList()" style="margin-bottom: 8px; padding: 10px 12px; font-size: 14px;">
         <div style="display: flex; gap: 6px;">
           <button class="alpha-pill active" id="adminFilter-all" onclick="setAdminFruitFilter('all', this)">All</button>
@@ -1094,9 +1108,27 @@
           <button class="alpha-pill" id="adminFilter-inactive" onclick="setAdminFruitFilter('inactive', this)">Inactive</button>
         </div>
       </div>
+
+      <!-- TAB 2 CONTROLS: ACTIVITY LOG -->
+      <div id="adminLogsControls" style="display: none; margin-top: 12px;">
+        <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-bottom: 8px;">
+          <input type="text" id="adminLogSearch" placeholder="🔍 Search customer, text..." oninput="renderAuditLogsList()" style="margin-bottom: 0; padding: 9px 10px; font-size: 13px;">
+          <select id="adminLogActorFilter" onchange="renderAuditLogsList()" style="margin-bottom: 0; padding: 9px 8px; font-size: 13px;">
+            <option value="ALL">All Users</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;">
+          <button class="alpha-pill active" id="logCat-ALL" onclick="setAdminLogCategory('ALL', this)">All</button>
+          <button class="alpha-pill" id="logCat-DELETE" onclick="setAdminLogCategory('DELETE', this)">Delete</button>
+          <button class="alpha-pill" id="logCat-EDIT" onclick="setAdminLogCategory('EDIT', this)">Edit</button>
+          <button class="alpha-pill" id="logCat-DEFAULT" onclick="setAdminLogCategory('DEFAULT', this)">Default</button>
+          <button class="alpha-pill" id="logCat-ERROR" onclick="setAdminLogCategory('ERROR', this)">Error</button>
+        </div>
+      </div>
     </div>
 
     <div id="adminFruitsListContainer" style="padding-bottom: 80px;"></div>
+    <div id="adminLogsListContainer" style="display: none; padding-bottom: 80px;"></div>
 
     <div class="fab-container no-print">
       <button class="fab-action" onclick="switchScreen('view')" title="Back to Ledger">
@@ -7372,6 +7404,8 @@
       showToast("Admin access required.", "error");
       return;
     }
+    adminLogsLoadedOnce = false;
+    switchAdminTab('fruits');
     switchScreen('admin');
     showLoading();
     try {
@@ -7410,7 +7444,7 @@
 
   function setAdminFruitFilter(filter, btnEl) {
     adminFruitFilter = filter;
-    document.querySelectorAll('#screen-admin .alpha-pill').forEach(el => el.classList.remove('active'));
+    document.querySelectorAll('#adminFruitsControls .alpha-pill').forEach(el => el.classList.remove('active'));
     if (btnEl) btnEl.classList.add('active');
     renderAdminFruitsList();
   }
@@ -7578,6 +7612,292 @@
     } finally {
       hideLoading();
     }
+  }
+
+  // =====================================================================
+  // --- ADMIN PANEL: ACTIVITY LOG VIEWER (PHASE 3) ---
+  // =====================================================================
+  let adminAuditLogs = [];
+  let adminLogCategory = 'ALL';
+  let adminLogsLoadedOnce = false;
+
+  function escapeAdminHtml(str) {
+    return (str === undefined || str === null ? '' : str.toString())
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatAuditDisplayTime(tsStr) {
+    if (!tsStr) return '';
+    const m = tsStr.match(/^(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2})/);
+    if (!m) return tsStr;
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    const mon = months[parseInt(m[2], 10) - 1] || m[2];
+    let hr = parseInt(m[4], 10);
+    const ampm = hr >= 12 ? 'PM' : 'AM';
+    hr = hr % 12 || 12;
+    return `${m[3]} ${mon}, ${hr}:${m[5]} ${ampm}`;
+  }
+
+  function switchAdminTab(tabName) {
+    const isFruits = (tabName === 'fruits');
+
+    const fruitsBtn = document.getElementById('adminTabBtn-fruits');
+    const logsBtn = document.getElementById('adminTabBtn-logs');
+    if (fruitsBtn) {
+      fruitsBtn.style.background = isFruits ? '#007bff' : 'transparent';
+      fruitsBtn.style.color = isFruits ? '#fff' : 'var(--pill-text)';
+    }
+    if (logsBtn) {
+      logsBtn.style.background = !isFruits ? '#007bff' : 'transparent';
+      logsBtn.style.color = !isFruits ? '#fff' : 'var(--pill-text)';
+    }
+
+    const sub = document.getElementById('adminPanelSubtitle');
+    if (sub) sub.innerText = isFruits ? 'Master Fruits & Voice Aliases' : 'Recent Activity (Latest 100)';
+
+    const addBtn = document.getElementById('adminAddFruitHeaderBtn');
+    const refBtn = document.getElementById('adminRefreshLogsBtn');
+    if (addBtn) addBtn.style.display = isFruits ? 'inline-block' : 'none';
+    if (refBtn) refBtn.style.display = !isFruits ? 'flex' : 'none';
+
+    const fCtrl = document.getElementById('adminFruitsControls');
+    const lCtrl = document.getElementById('adminLogsControls');
+    const fList = document.getElementById('adminFruitsListContainer');
+    const lList = document.getElementById('adminLogsListContainer');
+    if (fCtrl) fCtrl.style.display = isFruits ? 'block' : 'none';
+    if (lCtrl) lCtrl.style.display = !isFruits ? 'block' : 'none';
+    if (fList) fList.style.display = isFruits ? 'block' : 'none';
+    if (lList) lList.style.display = !isFruits ? 'block' : 'none';
+
+    if (!isFruits) {
+      loadAuditLogs(false);
+    }
+  }
+
+  async function loadAuditLogs(forceRefresh = false) {
+    if (!forceRefresh && adminLogsLoadedOnce) {
+      renderAuditLogsList();
+      return;
+    }
+
+    if (!navigator.onLine) {
+      showToast("Offline: Activity Log requires internet.", "error");
+      return;
+    }
+
+    const refBtn = document.getElementById('adminRefreshLogsBtn');
+    if (refBtn) { refBtn.style.opacity = '0.4'; refBtn.disabled = true; }
+    showLoading();
+
+    try {
+      const res = await apiGet('getAuditLogs', { limit: 100 });
+      if (res && res.status === 'success') {
+        adminAuditLogs = res.logs || [];
+        adminLogsLoadedOnce = true;
+
+        // Populate Employee filter dropdown while preserving current selection
+        const actorSelect = document.getElementById('adminLogActorFilter');
+        if (actorSelect) {
+          const prevVal = actorSelect.value || 'ALL';
+          let optsHtml = '<option value="ALL">All Users</option>';
+          (res.actors || []).forEach(a => {
+            const esc = escapeAdminHtml(a);
+            optsHtml += `<option value="${esc}">${esc}</option>`;
+          });
+          actorSelect.innerHTML = optsHtml;
+          actorSelect.value = (res.actors || []).includes(prevVal) ? prevVal : 'ALL';
+        }
+
+        const sub = document.getElementById('adminPanelSubtitle');
+        if (sub) {
+          sub.innerText = `Showing ${adminAuditLogs.length} of ${res.totalRows || adminAuditLogs.length} log(s)`;
+        }
+
+        renderAuditLogsList();
+
+        if (forceRefresh) {
+          const msg = res.flushedCount > 0
+            ? `Synced ${res.flushedCount} queued log(s)!`
+            : "Activity Log refreshed.";
+          showToast(msg, "success");
+        }
+      } else {
+        showToast((res && res.error) || "Failed to load Activity Log.", "error");
+      }
+    } catch (e) {
+      showToast("Network error loading Activity Log.", "error");
+    } finally {
+      if (refBtn) { refBtn.style.opacity = '1'; refBtn.disabled = false; }
+      hideLoading();
+    }
+  }
+
+  function setAdminLogCategory(cat, btnEl) {
+    adminLogCategory = cat;
+    document.querySelectorAll('#adminLogsControls .alpha-pill').forEach(el => el.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    renderAuditLogsList();
+  }
+
+  function buildAuditDetailsBreakdownHtml(detailsJsonStr) {
+    if (!detailsJsonStr) return '';
+    try {
+      const obj = JSON.parse(detailsJsonStr);
+      let parts = [];
+
+      const renderItems = (label, arr) => {
+        if (!Array.isArray(arr) || arr.length === 0) return '';
+        const rows = arr.map(it => {
+          const f = escapeAdminHtml(it.fruit || '');
+          const q = parseFloat(it.qty) || 0;
+          const p = parseFloat(it.price) || 0;
+          const t = parseFloat(it.total) || (q * p);
+          return `<div style="display:flex; justify-content:space-between; font-size:11px; padding:2px 0;">
+            <span>• ${f} (${q} × ₹${p})</span>
+            <strong style="color:#007bff;">₹${t.toLocaleString('en-IN')}</strong>
+          </div>`;
+        }).join('');
+        return `<div style="margin-top:4px;"><div style="font-size:10px; font-weight:bold; color:var(--text-muted); text-transform:uppercase;">${label}</div>${rows}</div>`;
+      };
+
+      // Deleted transaction items
+      if (Array.isArray(obj.items) && obj.items.length > 0) {
+        parts.push(renderItems('Deleted Items', obj.items));
+      }
+      // Single deleted item
+      if (obj.deletedItem) {
+        parts.push(renderItems('Deleted Item', [obj.deletedItem]));
+      }
+      // Edited transaction before/after breakdown
+      if (obj.before || obj.after) {
+        const bItems = (obj.before && Array.isArray(obj.before.items)) ? obj.before.items : [];
+        const aItems = (obj.after && Array.isArray(obj.after.items)) ? obj.after.items : [];
+        if (bItems.length > 0 || aItems.length > 0) {
+          parts.push(renderItems('Before Items', bItems.length ? bItems : [{ fruit: '(None)', qty: 0, price: 0, total: 0 }]));
+          parts.push(renderItems('After Items', aItems.length ? aItems : [{ fruit: '(None)', qty: 0, price: 0, total: 0 }]));
+        } else {
+          parts.push(`<div style="font-size:11px; color:var(--text-muted);">
+            <div><strong>Before:</strong> ${escapeAdminHtml(obj.before?.date || '')} • ₹${(parseFloat(obj.before?.amount) || 0).toLocaleString('en-IN')}${obj.before?.notes ? ' • ' + escapeAdminHtml(obj.before.notes) : ''}</div>
+            <div><strong>After:</strong> ${escapeAdminHtml(obj.after?.date || '')} • ₹${(parseFloat(obj.after?.amount) || 0).toLocaleString('en-IN')}${obj.after?.notes ? ' • ' + escapeAdminHtml(obj.after.notes) : ''}</div>
+          </div>`);
+        }
+      }
+      // Defaulted toggle metadata
+      if (obj.source) {
+        const srcLabel = obj.source === 'zero_balance_prompt' ? 'Zero-Balance Auto-Prompt' : 'Edit Profile';
+        parts.push(`<div style="font-size:11px; color:var(--text-muted);">Source: <strong>${srcLabel}</strong>${obj.pendingSince ? ' • Pending Since: ' + escapeAdminHtml(obj.pendingSince) : ''}</div>`);
+      }
+
+      if (parts.length > 0) return parts.join('');
+      return `<pre style="margin:0; font-size:10px; white-space:pre-wrap; word-break:break-word; color:var(--text-muted);">${escapeAdminHtml(JSON.stringify(obj, null, 2))}</pre>`;
+    } catch (e) {
+      return `<div style="font-size:11px; color:var(--text-muted); word-break:break-word;">${escapeAdminHtml(detailsJsonStr)}</div>`;
+    }
+  }
+
+  function renderAuditLogsList() {
+    const container = document.getElementById('adminLogsListContainer');
+    if (!container) return;
+
+    const q = (document.getElementById('adminLogSearch')?.value || '').trim().toLowerCase();
+    const actorFilter = document.getElementById('adminLogActorFilter')?.value || 'ALL';
+
+    const filtered = adminAuditLogs.filter(log => {
+      if (adminLogCategory !== 'ALL' && log.category !== adminLogCategory) return false;
+      if (actorFilter !== 'ALL' && log.actor !== actorFilter) return false;
+      if (!q) return true;
+      const haystack = `${log.target} ${log.actor} ${log.action} ${log.refId} ${log.oldValue} ${log.newValue}`.toLowerCase();
+      return haystack.includes(q);
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align:center; color: var(--text-muted); font-size: 13px; padding: 28px 16px;">No activity logs match these filters.</div>';
+      return;
+    }
+
+    const catStyles = {
+      DELETE:  { bg: 'rgba(211,47,47,0.14)', color: '#d32f2f', border: '#ef9a9a' },
+      EDIT:    { bg: 'rgba(245,124,0,0.14)', color: '#e65100', border: '#ffcc80' },
+      DEFAULT: { bg: 'rgba(123,31,162,0.14)', color: '#7b1fa2', border: '#ce93d8' },
+      ERROR:   { bg: 'rgba(96,125,139,0.16)', color: '#546e7a', border: '#b0bec5' }
+    };
+
+    const actionLabels = {
+      DELETE_TX: 'Deleted Transaction',
+      DELETE_ITEM: 'Deleted Item',
+      EDIT_TX: 'Edited Transaction',
+      TOGGLE_DEFAULT: 'Defaulted Toggle',
+      CLIENT_ERROR: 'Client Error'
+    };
+
+    let html = '';
+    filtered.forEach((log, idx) => {
+      const st = catStyles[log.category] || catStyles.ERROR;
+      const actionLabel = actionLabels[log.action] || log.action || log.category;
+      const dispTime = formatAuditDisplayTime(log.timestamp);
+      const isKnownCustomer = log.target && allCustomersLowerMap.has(log.target.toLowerCase());
+      const targetEsc = escapeAdminHtml(log.target || '—');
+      const targetJsEsc = (log.target || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+      const targetHtml = isKnownCustomer
+        ? `<span onclick="jumpToCustomer('${targetJsEsc}')" style="font-weight:bold; font-size:14px; color:#007bff; cursor:pointer; text-decoration:underline;">${targetEsc}</span>`
+        : `<strong style="font-size:14px; color:var(--text-main);">${targetEsc}</strong>`;
+
+      const oldBlock = log.oldValue
+        ? `<div style="background: rgba(211,47,47,0.08); border-left: 3px solid #d32f2f; border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-size: 12px; color: var(--text-main); word-break: break-word;">
+             <span style="font-size: 9px; font-weight: bold; color: #d32f2f; text-transform: uppercase; letter-spacing: 0.4px; display: block; margin-bottom: 2px;">${log.category === 'ERROR' ? 'CONTEXT' : 'OLD'}</span>
+             ${escapeAdminHtml(log.oldValue)}
+           </div>`
+        : '';
+
+      const newBlock = log.newValue
+        ? `<div style="background: rgba(46,125,50,0.08); border-left: 3px solid #2e7d32; border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-size: 12px; color: var(--text-main); word-break: break-word;">
+             <span style="font-size: 9px; font-weight: bold; color: #2e7d32; text-transform: uppercase; letter-spacing: 0.4px; display: block; margin-bottom: 2px;">${log.category === 'ERROR' ? 'ERROR' : 'NEW'}</span>
+             ${escapeAdminHtml(log.newValue)}
+           </div>`
+        : '';
+
+      let detailsToggleHtml = '';
+      if (log.detailsJson && log.detailsJson.trim() !== '') {
+        const detId = `audit_det_${idx}`;
+        const innerDet = buildAuditDetailsBreakdownHtml(log.detailsJson);
+        detailsToggleHtml = `
+          <div style="margin-top: 8px;">
+            <span onclick="toggleDetails('${detId}')" style="font-size: 11px; font-weight: bold; color: #007bff; cursor: pointer; user-select: none;">▸ Details</span>
+            <div id="${detId}" class="details-dropdown" style="margin-top: 6px; padding: 8px 10px;">
+              ${innerDet}
+            </div>
+          </div>
+        `;
+      }
+
+      html += `
+        <div class="card" style="padding: 12px 14px; margin-bottom: 10px; border-left: 4px solid ${st.color};">
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px;">
+            <div style="display: flex; align-items: center; gap: 6px; min-width: 0;">
+              <span style="font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px; background: ${st.bg}; color: ${st.color}; border: 1px solid ${st.border}; flex-shrink: 0;">${escapeAdminHtml(log.category)}</span>
+              <span style="font-size: 11px; font-weight: 600; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeAdminHtml(actionLabel)}</span>
+            </div>
+            <span style="font-size: 10px; color: var(--text-light); white-space: nowrap; flex-shrink: 0;">${escapeAdminHtml(dispTime)}</span>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <div>${targetHtml}${log.refId ? ` <span style="font-size: 10px; color: var(--text-light);">#${escapeAdminHtml(log.refId)}</span>` : ''}</div>
+            <span style="font-size: 11px; background: var(--pill-bg); color: var(--pill-text); border: 1px solid var(--pill-border); padding: 2px 8px; border-radius: 10px; font-weight: 600;">👤 ${escapeAdminHtml(log.actor)}</span>
+          </div>
+
+          ${oldBlock}
+          ${newBlock}
+          ${detailsToggleHtml}
+        </div>
+      `;
+    });
+
+    container.innerHTML = html;
   }
 
   // =====================================================================
