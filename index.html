@@ -1084,6 +1084,7 @@
           <div id="adminPanelSubtitle" style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">Master Fruits &amp; Voice Aliases</div>
         </div>
         <button id="adminAddFruitHeaderBtn" class="btn btn-blue btn-sm" style="flex: none; padding: 8px 14px; border-radius: 8px; font-size: 13px;" onclick="openAdminFruitModal()">+ Add Fruit</button>
+        <button id="adminAddUserHeaderBtn" class="btn btn-blue btn-sm" style="display: none; flex: none; padding: 8px 14px; border-radius: 8px; font-size: 13px;" onclick="openAdminUserModal()">+ Add User</button>
         <button id="adminRefreshLogsBtn" onclick="loadAuditLogs(true)" style="display: none; background: var(--bg-color); color: var(--text-main); border: 1px solid var(--border-color); border-radius: 50%; width: 36px; height: 36px; cursor: pointer; align-items: center; justify-content: center; flex-shrink: 0;" title="Flush &amp; Refresh Activity Log">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="23 4 23 10 17 10"></polyline>
@@ -1093,10 +1094,11 @@
         </button>
       </div>
 
-      <!-- 2-TAB SWITCHER -->
-      <div style="display: flex; gap: 6px; background: var(--pill-bg); padding: 4px; border-radius: 10px; margin-top: 12px; border: 1px solid var(--border-light);">
-        <button type="button" id="adminTabBtn-fruits" onclick="switchAdminTab('fruits')" style="flex: 1; padding: 8px 6px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: #007bff; color: #fff; transition: 0.2s;">🍎 Master Fruits</button>
-        <button type="button" id="adminTabBtn-logs" onclick="switchAdminTab('logs')" style="flex: 1; padding: 8px 6px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: transparent; color: var(--pill-text); transition: 0.2s;">📜 Activity Log</button>
+      <!-- 3-TAB SWITCHER -->
+      <div style="display: flex; gap: 5px; background: var(--pill-bg); padding: 4px; border-radius: 10px; margin-top: 12px; border: 1px solid var(--border-light);">
+        <button type="button" id="adminTabBtn-fruits" onclick="switchAdminTab('fruits')" style="flex: 1; padding: 8px 4px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: #007bff; color: #fff; transition: 0.2s;">🍎 Fruits</button>
+        <button type="button" id="adminTabBtn-users" onclick="switchAdminTab('users')" style="flex: 1; padding: 8px 4px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: transparent; color: var(--pill-text); transition: 0.2s;">👥 Users</button>
+        <button type="button" id="adminTabBtn-logs" onclick="switchAdminTab('logs')" style="flex: 1; padding: 8px 4px; border: none; border-radius: 7px; font-size: 12px; font-weight: bold; cursor: pointer; background: transparent; color: var(--pill-text); transition: 0.2s;">📜 Logs</button>
       </div>
 
       <!-- TAB 1 CONTROLS: MASTER FRUITS -->
@@ -1109,7 +1111,19 @@
         </div>
       </div>
 
-      <!-- TAB 2 CONTROLS: ACTIVITY LOG -->
+      <!-- TAB 2 CONTROLS: APP USERS -->
+      <div id="adminUsersControls" style="display: none; margin-top: 12px;">
+        <input type="text" id="adminUserSearch" placeholder="🔍 Search name, email, or role..." oninput="renderAdminUsersList()" style="margin-bottom: 8px; padding: 10px 12px; font-size: 14px;">
+        <div style="display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px;">
+          <button class="alpha-pill active" id="userRoleFilt-ALL" onclick="setAdminUserRoleFilter('ALL', this)">All</button>
+          <button class="alpha-pill" id="userRoleFilt-Admin" onclick="setAdminUserRoleFilter('Admin', this)">Admin</button>
+          <button class="alpha-pill" id="userRoleFilt-Manager" onclick="setAdminUserRoleFilter('Manager', this)">Manager</button>
+          <button class="alpha-pill" id="userRoleFilt-Employee" onclick="setAdminUserRoleFilter('Employee', this)">Employee</button>
+          <button class="alpha-pill" id="userRoleFilt-Viewer" onclick="setAdminUserRoleFilter('Viewer', this)">Viewer</button>
+        </div>
+      </div>
+
+      <!-- TAB 3 CONTROLS: ACTIVITY LOG -->
       <div id="adminLogsControls" style="display: none; margin-top: 12px;">
         <div style="display: grid; grid-template-columns: 1.3fr 1fr; gap: 8px; margin-bottom: 8px;">
           <input type="text" id="adminLogSearch" placeholder="🔍 Search customer, text..." oninput="renderAuditLogsList()" style="margin-bottom: 0; padding: 9px 10px; font-size: 13px;">
@@ -1122,12 +1136,14 @@
           <button class="alpha-pill" id="logCat-DELETE" onclick="setAdminLogCategory('DELETE', this)">Delete</button>
           <button class="alpha-pill" id="logCat-EDIT" onclick="setAdminLogCategory('EDIT', this)">Edit</button>
           <button class="alpha-pill" id="logCat-DEFAULT" onclick="setAdminLogCategory('DEFAULT', this)">Default</button>
+          <button class="alpha-pill" id="logCat-ADMIN" onclick="setAdminLogCategory('ADMIN', this)">Admin</button>
           <button class="alpha-pill" id="logCat-ERROR" onclick="setAdminLogCategory('ERROR', this)">Error</button>
         </div>
       </div>
     </div>
 
     <div id="adminFruitsListContainer" style="padding-bottom: 80px;"></div>
+    <div id="adminUsersListContainer" style="display: none; padding-bottom: 80px;"></div>
     <div id="adminLogsListContainer" style="display: none; padding-bottom: 80px;"></div>
 
     <div class="fab-container no-print">
@@ -1380,6 +1396,97 @@
       <div class="btn-group">
         <button type="button" class="btn btn-outline btn-sm" onclick="closeAdminDeleteModal()">Cancel</button>
         <button type="button" class="btn btn-red btn-sm" onclick="confirmDeleteAdminFruit()">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN ADD/EDIT USER MODAL ==================== -->
+  <div id="adminUserModal" class="modal-overlay" style="z-index: 3760;">
+    <div class="card" style="width: 100%; max-width: 390px; max-height: 88vh; overflow-y: auto; padding: 20px 16px;">
+      <h3 id="adminUserModalTitle" style="margin-bottom: 14px;">Add User</h3>
+      <input type="hidden" id="adminUserOriginalEmail">
+
+      <div id="adminSelfEditNotice" style="display: none; background: #e3f2fd; border: 1px solid #bbdefb; border-radius: 8px; padding: 8px 10px; margin-bottom: 12px; font-size: 11px; color: #1565c0; line-height: 1.4;">
+        Editing your own Admin account — Email and Role are locked to prevent accidental lockout.
+      </div>
+
+      <label>Google Email</label>
+      <input type="text" inputmode="email" id="adminUserEmailInput" autocomplete="off" placeholder="employee@gmail.com" style="margin-bottom: 10px;">
+
+      <label>Display Name</label>
+      <input type="text" id="adminUserNameInput" autocomplete="off" placeholder="e.g., Ramesh Kumar" style="margin-bottom: 10px;">
+
+      <label>Role</label>
+      <select id="adminUserRoleInput" onchange="handleAdminUserRoleChange(true)" style="margin-bottom: 12px;">
+        <option value="Employee">Employee</option>
+        <option value="Manager">Manager</option>
+        <option value="Viewer">Viewer</option>
+        <option value="Admin">Admin (Full Access)</option>
+      </select>
+
+      <div style="background: var(--bg-color); border: 1px solid var(--border-light); border-radius: 8px; padding: 12px; margin-bottom: 14px;">
+        <div style="font-size: 11px; font-weight: bold; color: var(--text-muted); text-transform: uppercase; margin-bottom: 10px;">Section Access Permissions</div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+          <div>
+            <label>Customer Access</label>
+            <select id="adminUserCustAccess" style="margin-bottom: 0; padding: 9px 8px; font-size: 13px;">
+              <option value="Full">Full</option>
+              <option value="View">View</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div>
+            <label>Ledger Access</label>
+            <select id="adminUserLedgerAccess" style="margin-bottom: 0; padding: 9px 8px; font-size: 13px;">
+              <option value="Full">Full</option>
+              <option value="View">View</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div>
+            <label>Settle Access</label>
+            <select id="adminUserSettleAccess" style="margin-bottom: 0; padding: 9px 8px; font-size: 13px;">
+              <option value="Full">Full</option>
+              <option value="View">View</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div>
+            <label>Dashboard Access</label>
+            <select id="adminUserDashAccess" style="margin-bottom: 0; padding: 9px 8px; font-size: 13px;">
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+          <div style="grid-column: 1 / -1;">
+            <label>History Access</label>
+            <select id="adminUserHistAccess" style="margin-bottom: 0; padding: 9px 8px; font-size: 13px;">
+              <option value="Yes">Yes</option>
+              <option value="No">No</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="btn-group">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAdminUserModal()">Cancel</button>
+        <button type="button" class="btn btn-blue btn-sm" onclick="submitAdminUser()">Save</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN DELETE USER MODAL ==================== -->
+  <div id="adminDeleteUserModal" class="modal-overlay" style="z-index: 3810;">
+    <div class="card" style="width: 100%; max-width: 340px; text-align: center; padding: 20px 16px;">
+      <div style="font-size: 36px; margin-bottom: 6px;">🚫</div>
+      <h3 style="margin-bottom: 8px; color: #d32f2f;">Remove User?</h3>
+      <p id="adminDeleteUserText" style="font-size: 13px; color: var(--text-muted); margin-bottom: 10px; line-height: 1.4;"></p>
+      <p style="font-size: 11px; color: var(--text-light); margin-bottom: 18px;">Their access to the PWA will be revoked immediately.</p>
+      <input type="hidden" id="adminDeleteUserTarget">
+      <div class="btn-group">
+        <button type="button" class="btn btn-outline btn-sm" onclick="closeAdminDeleteUserModal()">Cancel</button>
+        <button type="button" class="btn btn-red btn-sm" onclick="confirmDeleteAdminUser()">Remove</button>
       </div>
     </div>
   </div>
@@ -7410,6 +7517,7 @@
       return;
     }
     adminLogsLoadedOnce = false;
+    adminUsersLoadedOnce = false;
     switchAdminTab('fruits');
     switchScreen('admin');
     showLoading();
@@ -7649,38 +7757,45 @@
 
   function switchAdminTab(tabName) {
     const isFruits = (tabName === 'fruits');
+    const isUsers = (tabName === 'users');
+    const isLogs = (tabName === 'logs');
 
-    const fruitsBtn = document.getElementById('adminTabBtn-fruits');
-    const logsBtn = document.getElementById('adminTabBtn-logs');
-    if (fruitsBtn) {
-      fruitsBtn.style.background = isFruits ? '#007bff' : 'transparent';
-      fruitsBtn.style.color = isFruits ? '#fff' : 'var(--pill-text)';
-    }
-    if (logsBtn) {
-      logsBtn.style.background = !isFruits ? '#007bff' : 'transparent';
-      logsBtn.style.color = !isFruits ? '#fff' : 'var(--pill-text)';
-    }
+    const tabs = { fruits: isFruits, users: isUsers, logs: isLogs };
+    Object.keys(tabs).forEach(k => {
+      const btn = document.getElementById('adminTabBtn-' + k);
+      if (btn) {
+        btn.style.background = tabs[k] ? '#007bff' : 'transparent';
+        btn.style.color = tabs[k] ? '#fff' : 'var(--pill-text)';
+      }
+    });
 
     const sub = document.getElementById('adminPanelSubtitle');
-    if (sub) sub.innerText = isFruits ? 'Master Fruits & Voice Aliases' : 'Recent Activity (Latest 100)';
-
-    const addBtn = document.getElementById('adminAddFruitHeaderBtn');
-    const refBtn = document.getElementById('adminRefreshLogsBtn');
-    if (addBtn) addBtn.style.display = isFruits ? 'inline-block' : 'none';
-    if (refBtn) refBtn.style.display = !isFruits ? 'flex' : 'none';
-
-    const fCtrl = document.getElementById('adminFruitsControls');
-    const lCtrl = document.getElementById('adminLogsControls');
-    const fList = document.getElementById('adminFruitsListContainer');
-    const lList = document.getElementById('adminLogsListContainer');
-    if (fCtrl) fCtrl.style.display = isFruits ? 'block' : 'none';
-    if (lCtrl) lCtrl.style.display = !isFruits ? 'block' : 'none';
-    if (fList) fList.style.display = isFruits ? 'block' : 'none';
-    if (lList) lList.style.display = !isFruits ? 'block' : 'none';
-
-    if (!isFruits) {
-      loadAuditLogs(false);
+    if (sub) {
+      sub.innerText = isFruits
+        ? 'Master Fruits & Voice Aliases'
+        : (isUsers ? 'Manage Staff & Access Permissions' : 'Recent Activity (Latest 100)');
     }
+
+    const addFruitBtn = document.getElementById('adminAddFruitHeaderBtn');
+    const addUserBtn = document.getElementById('adminAddUserHeaderBtn');
+    const refLogsBtn = document.getElementById('adminRefreshLogsBtn');
+    if (addFruitBtn) addFruitBtn.style.display = isFruits ? 'inline-block' : 'none';
+    if (addUserBtn) addUserBtn.style.display = isUsers ? 'inline-block' : 'none';
+    if (refLogsBtn) refLogsBtn.style.display = isLogs ? 'flex' : 'none';
+
+    const setDisp = (id, show) => {
+      const el = document.getElementById(id);
+      if (el) el.style.display = show ? 'block' : 'none';
+    };
+    setDisp('adminFruitsControls', isFruits);
+    setDisp('adminUsersControls', isUsers);
+    setDisp('adminLogsControls', isLogs);
+    setDisp('adminFruitsListContainer', isFruits);
+    setDisp('adminUsersListContainer', isUsers);
+    setDisp('adminLogsListContainer', isLogs);
+
+    if (isUsers) loadAdminUsers(false);
+    else if (isLogs) loadAuditLogs(false);
   }
 
   async function loadAuditLogs(forceRefresh = false) {
@@ -7828,6 +7943,7 @@
       DELETE:  { bg: 'rgba(211,47,47,0.14)', color: '#d32f2f', border: '#ef9a9a' },
       EDIT:    { bg: 'rgba(245,124,0,0.14)', color: '#e65100', border: '#ffcc80' },
       DEFAULT: { bg: 'rgba(123,31,162,0.14)', color: '#7b1fa2', border: '#ce93d8' },
+      ADMIN:   { bg: 'rgba(0,123,255,0.14)', color: '#007bff', border: '#90caf9' },
       ERROR:   { bg: 'rgba(96,125,139,0.16)', color: '#546e7a', border: '#b0bec5' }
     };
 
@@ -7836,6 +7952,9 @@
       DELETE_ITEM: 'Deleted Item',
       EDIT_TX: 'Edited Transaction',
       TOGGLE_DEFAULT: 'Defaulted Toggle',
+      ADD_USER: 'Added User',
+      EDIT_USER: 'Updated User Access',
+      DELETE_USER: 'Removed User',
       CLIENT_ERROR: 'Client Error'
     };
 
@@ -7903,6 +8022,282 @@
     });
 
     container.innerHTML = html;
+  }
+
+  // =====================================================================
+  // --- ADMIN PANEL: APP_USERS ACCESS MANAGER ---
+  // =====================================================================
+  let adminAppUsers = [];
+  let adminUserRoleFilter = 'ALL';
+  let adminUsersLoadedOnce = false;
+
+  const ROLE_PERMISSION_PRESETS = {
+    Admin:    { cust: 'Full', ledger: 'Full', settle: 'Full', dash: 'Yes', hist: 'Yes' },
+    Manager:  { cust: 'Full', ledger: 'Full', settle: 'No',   dash: 'Yes', hist: 'Yes' },
+    Employee: { cust: 'View', ledger: 'Full', settle: 'No',   dash: 'No',  hist: 'No'  },
+    Viewer:   { cust: 'No',   ledger: 'View', settle: 'No',   dash: 'No',  hist: 'No'  }
+  };
+
+  async function loadAdminUsers(forceRefresh = false) {
+    if (!forceRefresh && adminUsersLoadedOnce) {
+      renderAdminUsersList();
+      return;
+    }
+    if (!navigator.onLine) {
+      showToast("Offline: Managing users requires internet.", "error");
+      return;
+    }
+    showLoading();
+    try {
+      const res = await apiGet('getAppUsers');
+      if (res && res.status === 'success') {
+        adminAppUsers = res.users || [];
+        adminUsersLoadedOnce = true;
+        renderAdminUsersList();
+      } else {
+        showToast((res && res.error) || "Failed to load users.", "error");
+      }
+    } catch (e) {
+      showToast("Network error loading users.", "error");
+    } finally {
+      hideLoading();
+    }
+  }
+
+  function setAdminUserRoleFilter(role, btnEl) {
+    adminUserRoleFilter = role;
+    document.querySelectorAll('#adminUsersControls .alpha-pill').forEach(el => el.classList.remove('active'));
+    if (btnEl) btnEl.classList.add('active');
+    renderAdminUsersList();
+  }
+
+  function renderAdminUsersList() {
+    const container = document.getElementById('adminUsersListContainer');
+    if (!container) return;
+
+    const q = (document.getElementById('adminUserSearch')?.value || '').trim().toLowerCase();
+    const myEmail = (currentUserEmail || '').toLowerCase().trim();
+
+    const filtered = adminAppUsers.filter(u => {
+      if (adminUserRoleFilter !== 'ALL' && (u.role || '').toLowerCase() !== adminUserRoleFilter.toLowerCase()) {
+        return false;
+      }
+      if (!q) return true;
+      return `${u.name} ${u.email} ${u.role}`.toLowerCase().includes(q);
+    });
+
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="card" style="text-align:center; color: var(--text-muted); font-size: 13px; padding: 28px 16px;">No users match this filter.</div>';
+      return;
+    }
+
+    const roleColors = {
+      admin:    { bg: 'rgba(0,123,255,0.14)',  color: '#007bff', border: '#90caf9' },
+      manager:  { bg: 'rgba(46,125,50,0.14)',  color: '#2e7d32', border: '#a5d6a7' },
+      employee: { bg: 'rgba(245,124,0,0.14)',  color: '#e65100', border: '#ffcc80' },
+      viewer:   { bg: 'rgba(96,125,139,0.16)', color: '#546e7a', border: '#b0bec5' }
+    };
+
+    const permChip = (label, val) => {
+      const v = (val || 'No').toString();
+      const vl = v.toLowerCase();
+      let st = 'background: var(--pill-bg); color: var(--text-light); border: 1px solid var(--border-light);';
+      if (vl === 'full' || vl === 'yes') {
+        st = 'background: rgba(46,125,50,0.12); color: #2e7d32; border: 1px solid rgba(46,125,50,0.3);';
+      } else if (vl === 'view') {
+        st = 'background: rgba(0,123,255,0.12); color: #007bff; border: 1px solid rgba(0,123,255,0.3);';
+      }
+      return `<span style="display:inline-block; font-size:10px; font-weight:600; padding:2px 7px; border-radius:10px; margin:2px 4px 2px 0; ${st}">${label}: ${escapeAdminHtml(v)}</span>`;
+    };
+
+    container.innerHTML = filtered.map(u => {
+      const isSelf = (u.email || '').toLowerCase() === myEmail;
+      const rc = roleColors[(u.role || '').toLowerCase()] || roleColors.viewer;
+      const emailEscJs = (u.email || '').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+
+      const chipsHtml = [
+        permChip('Cust', u.customersAccess),
+        permChip('Ledger', u.ledgerAccess),
+        permChip('Settle', u.settleAccess),
+        permChip('Dash', u.dashboardAccess),
+        permChip('History', u.historyAccess)
+      ].join('');
+
+      const delBtnHtml = isSelf
+        ? ''
+        : `<button type="button" onclick="promptDeleteAdminUser('${emailEscJs}')" style="background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px;" title="Remove User">🗑️</button>`;
+
+      return `
+        <div class="card" style="padding: 12px 14px; margin-bottom: 10px; border-left: 4px solid ${rc.color};">
+          <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;">
+            <div style="flex: 1; min-width: 0;">
+              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 3px;">
+                <strong style="font-size: 15px; color: var(--text-main);">${escapeAdminHtml(u.name || '(Unnamed)')}</strong>
+                <span style="font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px; background: ${rc.bg}; color: ${rc.color}; border: 1px solid ${rc.border};">${escapeAdminHtml(u.role)}</span>
+                ${isSelf ? '<span style="font-size: 10px; font-weight: bold; color: #007bff;">(You)</span>' : ''}
+              </div>
+              <div style="font-size: 12px; color: var(--text-muted); word-break: break-all; margin-bottom: 8px;">${escapeAdminHtml(u.email)}</div>
+              <div style="line-height: 1.5;">${chipsHtml}</div>
+            </div>
+            <div style="display: flex; gap: 4px; flex-shrink: 0;">
+              <button type="button" onclick="openAdminUserModal('${emailEscJs}')" style="background: none; border: none; font-size: 16px; cursor: pointer; padding: 4px;" title="Edit User">✏️</button>
+              ${delBtnHtml}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  function handleAdminUserRoleChange(applyPreset = false) {
+    const role = document.getElementById('adminUserRoleInput').value;
+    const isAdmin = (role === 'Admin');
+    const isNewUser = !document.getElementById('adminUserOriginalEmail').value;
+
+    const custEl = document.getElementById('adminUserCustAccess');
+    const ledEl = document.getElementById('adminUserLedgerAccess');
+    const setEl = document.getElementById('adminUserSettleAccess');
+    const dashEl = document.getElementById('adminUserDashAccess');
+    const histEl = document.getElementById('adminUserHistAccess');
+
+    if (isAdmin || (applyPreset && isNewUser && ROLE_PERMISSION_PRESETS[role])) {
+      const p = ROLE_PERMISSION_PRESETS[role] || ROLE_PERMISSION_PRESETS.Admin;
+      custEl.value = p.cust;
+      ledEl.value = p.ledger;
+      setEl.value = p.settle;
+      dashEl.value = p.dash;
+      histEl.value = p.hist;
+    }
+
+    [custEl, ledEl, setEl, dashEl, histEl].forEach(el => {
+      el.disabled = isAdmin;
+      el.style.opacity = isAdmin ? '0.6' : '1';
+    });
+  }
+
+  function openAdminUserModal(email = '') {
+    const existing = email
+      ? adminAppUsers.find(u => (u.email || '').toLowerCase() === email.toLowerCase())
+      : null;
+    const isSelf = existing && existing.email.toLowerCase() === (currentUserEmail || '').toLowerCase().trim();
+
+    document.getElementById('adminUserModalTitle').innerText = existing ? 'Edit User & Access' : 'Add User';
+    document.getElementById('adminUserOriginalEmail').value = existing ? existing.email : '';
+
+    const emailInp = document.getElementById('adminUserEmailInput');
+    const roleInp = document.getElementById('adminUserRoleInput');
+    const selfNotice = document.getElementById('adminSelfEditNotice');
+
+    emailInp.value = existing ? existing.email : '';
+    document.getElementById('adminUserNameInput').value = existing ? existing.name : '';
+
+    const targetRole = existing ? existing.role : 'Employee';
+    // Ensure custom role names don't break select dropdown
+    const hasOpt = Array.from(roleInp.options).some(o => o.value === targetRole);
+    roleInp.value = hasOpt ? targetRole : 'Employee';
+
+    emailInp.disabled = !!isSelf;
+    emailInp.style.opacity = isSelf ? '0.6' : '1';
+    roleInp.disabled = !!isSelf;
+    roleInp.style.opacity = isSelf ? '0.6' : '1';
+    if (selfNotice) selfNotice.style.display = isSelf ? 'block' : 'none';
+
+    if (existing) {
+      document.getElementById('adminUserCustAccess').value = existing.customersAccess || 'No';
+      document.getElementById('adminUserLedgerAccess').value = existing.ledgerAccess || 'View';
+      document.getElementById('adminUserSettleAccess').value = existing.settleAccess || 'No';
+      document.getElementById('adminUserDashAccess').value = existing.dashboardAccess || 'No';
+      document.getElementById('adminUserHistAccess').value = existing.historyAccess || 'No';
+      handleAdminUserRoleChange(false);
+    } else {
+      handleAdminUserRoleChange(true);
+    }
+
+    document.getElementById('adminUserModal').style.display = 'flex';
+  }
+
+  function closeAdminUserModal() {
+    document.getElementById('adminUserModal').style.display = 'none';
+  }
+
+  async function submitAdminUser() {
+    const originalEmail = document.getElementById('adminUserOriginalEmail').value.trim();
+    const email = document.getElementById('adminUserEmailInput').value.trim().toLowerCase();
+    const name = document.getElementById('adminUserNameInput').value.trim();
+    const role = document.getElementById('adminUserRoleInput').value;
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      showToast("Please enter a valid Google email.", "error");
+      return;
+    }
+    if (!name) {
+      showToast("Please enter the user's name.", "error");
+      return;
+    }
+
+    showLoading();
+    try {
+      const res = await apiPost('saveAppUser', {
+        originalEmail: originalEmail,
+        email: email,
+        name: name,
+        role: role,
+        customersAccess: document.getElementById('adminUserCustAccess').value,
+        ledgerAccess: document.getElementById('adminUserLedgerAccess').value,
+        settleAccess: document.getElementById('adminUserSettleAccess').value,
+        dashboardAccess: document.getElementById('adminUserDashAccess').value,
+        historyAccess: document.getElementById('adminUserHistAccess').value
+      });
+
+      if (res && res.status === 'success') {
+        closeAdminUserModal();
+        adminAppUsers = res.users || [];
+        adminLogsLoadedOnce = false; // Refresh Activity Log next time you switch to it
+        renderAdminUsersList();
+        showToast(originalEmail ? "User updated & synced!" : "User added & enabled!", "success");
+      } else {
+        showToast((res && res.error) || "Could not save user.", "error");
+      }
+    } catch (e) {
+      reportClientError('submitAdminUser', e);
+      showToast("Network error saving user.", "error");
+    } finally {
+      hideLoading();
+    }
+  }
+
+  function promptDeleteAdminUser(email) {
+    const u = adminAppUsers.find(x => (x.email || '').toLowerCase() === email.toLowerCase());
+    const label = u ? `${u.name} (${u.email})` : email;
+    document.getElementById('adminDeleteUserTarget').value = email;
+    document.getElementById('adminDeleteUserText').innerText = `Remove ${label} from authorized users?`;
+    document.getElementById('adminDeleteUserModal').style.display = 'flex';
+  }
+
+  function closeAdminDeleteUserModal() {
+    document.getElementById('adminDeleteUserModal').style.display = 'none';
+  }
+
+  async function confirmDeleteAdminUser() {
+    const email = document.getElementById('adminDeleteUserTarget').value;
+    closeAdminDeleteUserModal();
+    showLoading();
+    try {
+      const res = await apiPost('deleteAppUser', { email });
+      if (res && res.status === 'success') {
+        adminAppUsers = res.users || [];
+        adminLogsLoadedOnce = false;
+        renderAdminUsersList();
+        showToast("User removed & access revoked.", "success");
+      } else {
+        showToast((res && res.error) || "Failed to remove user.", "error");
+      }
+    } catch (e) {
+      reportClientError('confirmDeleteAdminUser', e);
+      showToast("Network error removing user.", "error");
+    } finally {
+      hideLoading();
+    }
   }
 
   // =====================================================================
