@@ -15,7 +15,7 @@
   <style>
 
     /* NEW: Privacy Blur Effects (Bulletproof) */
-    .privacy-blur {
+    .privacy-blur, .total-pending-blur {
       filter: blur(6px);
       opacity: 0.7;
       transition: filter 0.2s ease, opacity 0.2s ease;
@@ -24,7 +24,7 @@
       will-change: filter, opacity; /* NEW: Hardware acceleration */
       transform: translateZ(0);     /* NEW: Force GPU rendering */
     }
-    .privacy-blur.revealed {
+    .privacy-blur.revealed, .total-pending-blur.revealed {
       filter: blur(0px) !important;
       opacity: 1 !important;
     }
@@ -481,26 +481,12 @@
 
       <!-- TOTAL PENDING CARD -->
       <div style="margin-bottom: 12px;">
-        <div style="background: var(--pill-bg); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center;">
+        <div onclick="toggleTotalPendingPrivacy()" title="Tap to show/hide Total Pending" style="background: var(--pill-bg); padding: 14px 16px; border-radius: 10px; border: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none;">
           <div style="color: var(--text-muted); font-size: 13px; font-weight: bold; text-transform: uppercase;">Total Pending</div>
           <div style="text-align: right;">
-            <div id="dashboardTotalBalance" style="font-size: 24px; font-weight: bold; color: #d32f2f; line-height: 1;"><span class="privacy-blur">₹0</span></div>
+            <div id="dashboardTotalBalance" style="font-size: 24px; font-weight: bold; color: #d32f2f; line-height: 1;"><span class="total-pending-blur">₹0</span></div>
             <div id="dashboardCustomerCount" style="font-size: 11px; color: var(--text-muted); margin-top: 6px;">0 Customers</div>
             <div id="dashboardTransactionCount" style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">0 Active Transactions</div>
-          </div>
-        </div>
-      </div>
-
-      <!-- DEFAULTED ACCOUNTS CARD -->
-      <div id="defaultedCardWrapper" style="margin-bottom: 12px;">
-        <div id="card-defaultedAccounts" class="dash-metric-card" onclick="toggleDashboardCard('defaultedAccounts')" style="background: #ffebee; padding: 12px 16px; border-radius: 10px; border: 1px solid #ffcdd2; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s;">
-          <div style="text-align: left;">
-            <div style="color: #b71c1c; font-size: 12px; font-weight: bold; text-transform: uppercase;">🚫 Defaulted Accounts</div>
-            <div style="font-size: 11px; color: #c62828; margin-top: 2px;">Tap to view list</div>
-          </div>
-          <div style="text-align: right;">
-            <div id="dashboardDefaultedBalance" style="font-size: 20px; font-weight: bold; color: #b71c1c; line-height: 1;"><span class="privacy-blur">₹0</span></div>
-            <div id="dashboardDefaultedCount" style="font-size: 11px; color: #c62828; margin-top: 4px;">0 Defaulted</div>
           </div>
         </div>
       </div>
@@ -669,6 +655,20 @@
       <div id="dashboardDetailsSection" style="display: none; margin-top: 14px;">
         <div id="dashboardDetailsHeader" style="font-size: 13px; font-weight: bold; color: var(--text-main); margin-bottom: 8px; padding: 0 4px;">Details</div>
         <div class="card" style="padding: 0; overflow: hidden;" id="dashboardDetailsContainer"></div>
+      </div>
+
+      <!-- CUSTOMERS (DEFAULTED) CARD -->
+      <div id="defaultedCardWrapper" style="margin-top: 14px; margin-bottom: 12px;">
+        <div id="card-defaultedAccounts" class="dash-metric-card" onclick="toggleDashboardCard('defaultedAccounts')" style="background: #ffebee; padding: 12px 16px; border-radius: 10px; border: 1px solid #ffcdd2; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s;">
+          <div style="text-align: left;">
+            <div style="color: #b71c1c; font-size: 12px; font-weight: bold; text-transform: uppercase;">🚫 Customers (Defaulted)</div>
+            <div style="font-size: 11px; color: #c62828; margin-top: 2px;">Tap to view list</div>
+          </div>
+          <div style="text-align: right;">
+            <div id="dashboardDefaultedBalance" style="font-size: 20px; font-weight: bold; color: #b71c1c; line-height: 1;"><span class="privacy-blur">₹0</span></div>
+            <div id="dashboardDefaultedCount" style="font-size: 11px; color: #c62828; margin-top: 4px;">0 Defaulted</div>
+          </div>
+        </div>
       </div>
 
     </div>
@@ -3016,7 +3016,8 @@
 
     let blurClass = (typeof isPrivacyEnabled !== 'undefined' && !isPrivacyEnabled) ? 'privacy-blur revealed' : 'privacy-blur';
     
-    if (todayElem) todayElem.innerHTML = `<span class="${blurClass}">₹${(todayColl).toLocaleString('en-IN')}</span>`;
+    const totalBlurClass = isTotalPendingRevealed ? 'total-pending-blur revealed' : 'total-pending-blur';
+    if (totalElem) totalElem.innerHTML = `<span class="${totalBlurClass}">₹${totalOutstanding.toLocaleString('en-IN')}</span>`;
     if (yestElem) yestElem.innerHTML = `<span class="${blurClass}">₹${(yestColl).toLocaleString('en-IN')}</span>`;
     if (todaySaleElem) todaySaleElem.innerHTML = `<span class="${blurClass}">₹${(todaySale).toLocaleString('en-IN')}</span>`;
     if (yesterdaySaleElem) yesterdaySaleElem.innerHTML = `<span class="${blurClass}">₹${(yestSale).toLocaleString('en-IN')}</span>`;
@@ -4725,6 +4726,16 @@
       });
     }
 
+  let isTotalPendingRevealed = false;
+
+  function toggleTotalPendingPrivacy() {
+    isTotalPendingRevealed = !isTotalPendingRevealed;
+    const span = document.querySelector('#dashboardTotalBalance .total-pending-blur');
+    if (span) {
+      span.classList.toggle('revealed', isTotalPendingRevealed);
+    }
+  }  
+
   function toggleInlineEdit(btn, showEdit) {
     const row = btn.closest('.detail-row');
     if (!row) return;
@@ -4819,9 +4830,12 @@
 
     // UX UPDATE: Park the details section back to the root so it doesn't get trapped in a hidden tab
     const detailsSection = document.getElementById('dashboardDetailsSection');
+    const defWrap = document.getElementById('defaultedCardWrapper');
     if (detailsSection) {
       detailsSection.style.display = 'none';
-      document.getElementById('screen-dashboard').querySelector('div[style*="padding: 12px 4px 0 4px;"]').appendChild(detailsSection);
+      if (defWrap && defWrap.parentNode) {
+        defWrap.parentNode.insertBefore(detailsSection, defWrap);
+      }
     }
     
     activeDashboardCard = null;
@@ -4835,7 +4849,10 @@
     // If tapping the already-open card, close it and park it back at the root
     if (activeDashboardCard === cardType) {
       detailsSection.style.display = 'none';
-      document.getElementById('screen-dashboard').querySelector('div[style*="padding: 12px 4px 0 4px;"]').appendChild(detailsSection);
+      const defWrap = document.getElementById('defaultedCardWrapper');
+      if (defWrap && defWrap.parentNode) {
+        defWrap.parentNode.insertBefore(detailsSection, defWrap);
+      }
       activeDashboardCard = null;
       resetCardStyles();
       return;
@@ -5001,7 +5018,7 @@
     const header = document.getElementById('dashboardDetailsHeader');
     
     const titles = {
-      defaultedAccounts: "🚫 Defaulted Customers", // <--- ADDED
+      defaultedAccounts: "🚫 Customers (Defaulted)", // <--- ADDED
       yestCredit: "Yesterday's Credit Breakdown",
       todayCredit: "Today's Credit Breakdown",
       yestReceived: "Yesterday's Received Breakdown",
