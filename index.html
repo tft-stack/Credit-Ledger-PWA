@@ -3015,7 +3015,8 @@
     let activeTxCount = payload.activeTransactionCount || 0; 
 
     let blurClass = (typeof isPrivacyEnabled !== 'undefined' && !isPrivacyEnabled) ? 'privacy-blur revealed' : 'privacy-blur';
-    
+
+    if (todayElem) todayElem.innerHTML = `<span class="${blurClass}">₹${(todayColl).toLocaleString('en-IN')}</span>`;
     if (yestElem) yestElem.innerHTML = `<span class="${blurClass}">₹${(yestColl).toLocaleString('en-IN')}</span>`;
     if (todaySaleElem) todaySaleElem.innerHTML = `<span class="${blurClass}">₹${(todaySale).toLocaleString('en-IN')}</span>`;
     if (yesterdaySaleElem) yesterdaySaleElem.innerHTML = `<span class="${blurClass}">₹${(yestSale).toLocaleString('en-IN')}</span>`;
