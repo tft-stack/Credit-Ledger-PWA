@@ -6116,7 +6116,7 @@
       'थ्री': '3', 'तीन': '3',
       'फोर': '4', 'फ़ोर': '4', 'चार': '4',
       'फाइव': '5', 'फ़ाइव': '5', 'पांच': '5', 'पाँच': '5',
-      'सिक्स': '6', 'छह': '6', 'छे': '6', 'छः': '6',
+      'सिक्स': '6', 'छह': '6', 'छे': '6', 'छः': '6', 'छ:': '6', 'छ': '6', 'छै': '6', 'छह्': '6', 'चे': '6',
       'सेवन': '7', 'सात': '7',
       'एट': '8', 'आठ': '8',
       'नाइन': '9', 'नौ': '9',
@@ -6361,9 +6361,12 @@
     recognition.onend = function() {
       activeVoiceRecognition = null;
       if (btn) btn.classList.remove('mic-active');
-      const candidates = finalAlternatives.map(t => t.trim()).filter(Boolean);
-      if (candidates.length === 0 && latestInterim.trim()) {
-        candidates.push(latestInterim.trim());
+      const interimTail = latestInterim.trim();
+      const candidates = finalAlternatives
+        .map(t => (t + ' ' + interimTail).trim())
+        .filter(Boolean);
+      if (candidates.length === 0 && interimTail) {
+        candidates.push(interimTail);
       }
       if (candidates.length > 0) {
         processDictation(candidates, context);
@@ -6445,6 +6448,43 @@
       ...Object.values(window.fruitAliasMap || {}).map(v => v.toLowerCase()),
       ...(window.allFruits || []).map(f => f.toLowerCase())
     ]);
+
+    const fruitVowelSet = new Set();
+    const fruitSkelSet = new Set();
+    fruitKnownSet.forEach(k => {
+      const vc = collapseFruitVowels(k);
+      if (vc) fruitVowelSet.add(vc);
+      const sk = fruitPhoneticSkeleton(k);
+      if (sk.length >= 3) fruitSkelSet.add(sk);
+    });
+
+    function isKnownFruitToken(tok) {
+      if (!tok) return false;
+      if (fruitKnownSet.has(tok)) return true;
+      const vc = collapseFruitVowels(tok);
+      if (vc && fruitVowelSet.has(vc)) return true;
+      const sk = fruitPhoneticSkeleton(tok);
+      if (sk.length >= 3 && fruitSkelSet.has(sk)) return true;
+
+      // Fallback for 3–4 char uppercase fruit codes (e.g. "tarabuj" -> "TBZ")
+      if (tok.length >= 4) {
+        const spokenCons = tok.toLowerCase().replace(/z/g, 'j').replace(/h/g, '').replace(/[aeiou\s]/g, '');
+        if (spokenCons.length >= 3) {
+          return (window.allFruits || []).some(f => {
+            if (f.length < 3 || f.length > 4 || f !== f.toUpperCase()) return false;
+            const codeChars = f.toLowerCase().replace(/z/g, 'j').split('');
+            let idx = 0;
+            for (const ch of codeChars) {
+              idx = spokenCons.indexOf(ch, idx);
+              if (idx === -1) return false;
+              idx++;
+            }
+            return true;
+          });
+        }
+      }
+      return false;
+    }
 
     function getEditDistance(a, b) {
       if (a.length === 0) return b.length;
@@ -6570,8 +6610,13 @@
 
       let rawTokens = cleanStr.split(' ');
       const fillerWords = new Set(['and', 'aur', 'at', 'rate', 'ka', 'ke', 'ki', 'peti', 'box', 'kg', 'kilo']);
+      
       // Slot-aware homophones for "cheh" (6) when spoken right before a known fruit
-      const slotSixWords = new Set(['chair', 'check', 'cheque', 'hey']);
+      const slotSixWords = new Set([
+        'chair', 'check', 'cheque', 'hey',
+        'se', 'seh', 'say', 'sey', 'sai', 'shai', 'she', 'sheh', 'shay', 'shah',
+        'chah', 'chai', 'the', 'set', 'sex', 'ce', 'kshetr', 'chet', 'chetr', 'chat'
+      ]);
 
       let filteredTokens = rawTokens.filter(t => t && !fillerWords.has(t));
       let stream = [];
@@ -6580,7 +6625,7 @@
         const nextTok = filteredTokens[idx + 1] || '';
         if (wordToNum.hasOwnProperty(t)) {
           stream.push({ type: 'num', val: wordToNum[t] });
-        } else if (slotSixWords.has(t) && fruitKnownSet.has(nextTok)) {
+        } else if (slotSixWords.has(t) && isKnownFruitToken(nextTok)) {
           stream.push({ type: 'num', val: 6 });
         } else if (!isNaN(parseFloat(t)) && isFinite(t)) {
           stream.push({ type: 'num', val: parseFloat(t) });
@@ -6752,7 +6797,7 @@
         if (index === 0 && qtyInput && !qtyInput.value && fruitInput && !fruitInput.value) {
           qtyInput.value = item.qty;
           fruitInput.value = item.fruit;
-          lastRow.querySelector('.bulk-price').value = item.price;
+          lastRow.querySelector('.bulk-price').value = item.price > 0 ? item.price : '';
 
           let custInput = lastRow.querySelector('.bulk-cust');
           if (targetCust && !custInput.value) {
@@ -6765,7 +6810,7 @@
           validateNotebookInput(fruitInput, 'fruit');
         } else {
           if (typeof addBulkRow === 'function') {
-            addBulkRow({ customer: targetCust, qty: item.qty, fruit: item.fruit, price: item.price });
+            addBulkRow({ customer: targetCust, qty: item.qty, fruit: item.fruit, price: item.price > 0 ? item.price : '' });
             const updatedRows = document.querySelectorAll('.bulk-row');
             const newRow = updatedRows[updatedRows.length - 1];
 
@@ -6786,7 +6831,14 @@
       if (typeof updateBulkTotal === 'function') updateBulkTotal();
       updateBulkDefaultedFlags();
       if (typeof saveBulkDraft === 'function') saveBulkDraft();
-      showToast(`🎤 "${transcript}" ➔ Added ${parsedItems.length} item(s)`, "success");
+      
+      const missingPriceCount = parsedItems.filter(it => !(parseFloat(it.price) > 0)).length;
+      if (missingPriceCount > 0) {
+        showToast(`🎤 Added ${parsedItems.length} item(s) — enter missing Price`, "success");
+      } else {
+        showToast(`🎤 "${transcript}" ➔ Added ${parsedItems.length} item(s)`, "success");
+      }
+      
       if (typeof scrollToPreviewBox === 'function') scrollToPreviewBox();
 
     } else {
